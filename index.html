@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    // ⭐⭐⭐【第 8 行】唯一要貼網址嘅位置（全檔最頂端，一眼就見到）⭐⭐⭐
+    window.GAS_API_URL = "https://script.google.com/macros/s/AKfycbz6d6zLs181wNPmhNfN0VsLuF-fEY0mQsMfYlDvMOYBTo9bOzZ6e7HLvNkVEZImiZfw/exec";
+  </script>
   <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -13,10 +17,10 @@
     }
   </style>
 </head>
-<body id="pageBody" class="min-h-screen bg-[#FCE7F3] px-3 py-6 text-slate-900 transition-colors duration-200">
+<body id="pageBody" class="min-h-screen bg-[#FCE7F3] px-3 py-5 text-slate-900 transition-colors duration-200">
   <div class="mx-auto max-w-5xl">
     <!-- 頂部工具列 -->
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
       <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="openPrintModal()" id="printTopBtn" class="rounded-lg border border-slate-300 bg-white/85 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
@@ -35,43 +39,49 @@
     <div id="folderTabs" class="flex items-end gap-1 pl-0"></div>
 
     <!-- 檔案夾主體 -->
-    <div id="folderBody" class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200">
-      <!-- 雙軌輸入按鈕：上載錄音 + 手動輸入（文字/語音） -->
+    <div id="folderBody" class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-3.5 sm:p-5 shadow-sm space-y-3.5 transition-colors duration-200">
+      <!-- 雙軌輸入按鈕（手機版亦左右並排） -->
       <div class="space-y-2">
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
-            <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
-            <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
+        <div class="grid grid-cols-2 gap-2">
+          <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-3 py-2.5 text-center text-xs sm:text-sm font-medium text-white hover:bg-pink-800 transition-colors">
+            <span id="uploadBtnText">🎙️ 上載錄音（可多選）</span>
+            <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple class="hidden" />
           </label>
-          <button onclick="openManualModal()" id="manualAddBtn" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white/95 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-white transition-colors">
-            ✍️ 手動／語音新增筆記
+          <button onclick="openManualModal()" id="manualAddBtn" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white/95 px-3 py-2.5 text-center text-xs sm:text-sm font-semibold text-slate-800 hover:bg-white transition-colors">
+            ✍️ 手動／語音新增
           </button>
         </div>
+
+        <!-- 批量上載進度面板 -->
+        <div id="batchProgressBox" class="hidden rounded-xl border border-indigo-200 bg-white/95 p-3 text-xs space-y-2 shadow-sm"></div>
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
-      <!-- 統計 + 動態分類圖表 + 技術 Tag 庫 -->
-      <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-4">
+      <!-- 精簡單行統計條 ＋ 可折疊技術統計與標籤抽屜 -->
+      <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-2.5 sm:p-3 ring-1 ring-pink-200 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="statsTitle" class="text-xs font-bold text-slate-700"></h2>
-          <span id="filterHint" class="text-[11px] text-slate-500"></span>
+          <div id="statsCompactBar" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+          <button id="toggleStatsBtn" onclick="toggleStatsDrawer()" class="rounded-lg border border-slate-300/80 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-white"></button>
         </div>
 
-        <div id="statsCards" class="grid grid-cols-3 gap-2 text-center"></div>
-        <div id="statsBars" class="space-y-1.5"></div>
+        <!-- 預設折疊：技術分類進度條 + 技術 Tag 庫 -->
+        <div id="statsDrawer" class="hidden border-t border-slate-200/80 pt-3 space-y-3.5">
+          <div id="statsBars" class="space-y-1.5"></div>
 
-        <!-- 🏷️ 技術 Tag 庫 + 一撳即睇邊幾堂學過 -->
-        <div id="skillTagsSection" class="border-t border-slate-200/80 pt-3 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="skillTagsHeading" class="text-xs font-bold text-slate-700"></span>
-            <div class="inline-flex rounded-lg bg-white/80 p-0.5 text-[11px] ring-1 ring-slate-200">
-              <button id="tagFilterAllBtn" onclick="setTagOnlyNew(false)" class="rounded-md px-2 py-0.5 font-semibold"></button>
-              <button id="tagFilterNewBtn" onclick="setTagOnlyNew(true)" class="rounded-md px-2 py-0.5 font-semibold"></button>
+          <div id="skillTagsSection" class="border-t border-slate-200/80 pt-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="skillTagsHeading" class="text-xs font-bold text-slate-700"></span>
+              <div class="inline-flex rounded-lg bg-white/80 p-0.5 text-[11px] ring-1 ring-slate-200">
+                <button id="tagFilterAllBtn" onclick="setTagOnlyNew(false)" class="rounded-md px-2 py-0.5 font-semibold"></button>
+                <button id="tagFilterNewBtn" onclick="setTagOnlyNew(true)" class="rounded-md px-2 py-0.5 font-semibold"></button>
+              </div>
             </div>
+            <div id="skillTagCloud" class="flex flex-wrap gap-1.5"></div>
           </div>
-          <div id="skillTagCloud" class="flex flex-wrap gap-1.5"></div>
-          <div id="skillTimelineBox" class="hidden rounded-xl border border-slate-200 bg-white/95 p-3.5 space-y-2.5"></div>
         </div>
+
+        <!-- 選中技術 Tag 後展開的學習歷程 -->
+        <div id="skillTimelineBox" class="hidden rounded-xl border border-slate-200 bg-white/95 p-3.5 space-y-2.5"></div>
       </section>
 
       <!-- 視圖切換 + 篩選與搜尋 -->
@@ -83,12 +93,14 @@
             <button id="viewBoutsBtn" onclick="setViewMode('bouts')" class="rounded-lg px-3 py-1.5 text-xs font-semibold"></button>
           </div>
 
-          <div class="flex flex-1 items-center justify-end gap-2 min-w-[210px]">
+          <div class="flex flex-1 items-center justify-end gap-2 min-w-[200px]">
             <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-700"></select>
-            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[210px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
+            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[200px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
           </div>
         </div>
         <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5 text-xs"></div>
+        <!-- 勾選多堂後的浮動操作列 -->
+        <div id="selectionBar" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/95 px-3 py-2 text-xs"></div>
       </div>
 
       <!-- 單筆完整詳情頁 -->
@@ -101,6 +113,48 @@
     </div>
   </div>
 
+  <!-- 📤 分享筆記給教練彈窗 -->
+  <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <h3 id="shareModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeShareModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 cursor-pointer">
+          <input type="checkbox" id="shareIncReflections" checked onchange="refreshSharePreview()" />
+          <span id="lblShareIncReflections"></span>
+        </label>
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 cursor-pointer">
+          <input type="checkbox" id="shareIncSparring" checked onchange="refreshSharePreview()" />
+          <span id="lblShareIncSparring"></span>
+        </label>
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 cursor-pointer">
+          <input type="checkbox" id="shareIncTranscript" onchange="refreshSharePreview()" />
+          <span id="lblShareIncTranscript"></span>
+        </label>
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 cursor-pointer">
+          <input type="checkbox" id="shareIncLink" checked onchange="refreshSharePreview()" />
+          <span id="lblShareIncLink"></span>
+        </label>
+      </div>
+
+      <div class="space-y-1 text-xs">
+        <label id="lblSharePreview" class="block font-semibold text-slate-700"></label>
+        <textarea id="sharePreviewText" rows="9" class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed text-slate-800 focus:border-indigo-500 focus:outline-none"></textarea>
+      </div>
+
+      <p id="shareFeedback" class="hidden rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800"></p>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+        <button onclick="copyShareLinkOnly()" id="btnCopyShareLink" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"></button>
+        <button onclick="copyShareText()" id="btnCopyShareText" class="rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"></button>
+        <button onclick="nativeShareToCoach()" id="btnNativeShare" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- ✍️ 手動／語音新增筆記彈窗 -->
   <div id="manualModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
     <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
@@ -109,13 +163,11 @@
         <button onclick="closeManualModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
       </div>
 
-      <!-- 模式切換：AI整理（文字/語音） vs 直接填寫 -->
       <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
         <button id="manTabAiBtn" onclick="setManualTab('ai')" class="rounded-lg py-2 transition"></button>
         <button id="manTabDirectBtn" onclick="setManualTab('direct')" class="rounded-lg py-2 transition"></button>
       </div>
 
-      <!-- 共用基本資料 -->
       <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
         <div>
           <label id="lblManStudent" class="mb-1 block font-semibold text-slate-700"></label>
@@ -131,7 +183,6 @@
         </div>
       </div>
 
-      <!-- Tab A：文字 + 語音轉文字 + 現場錄音 -->
       <div id="manAiPanel" class="space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <label id="lblManText" class="font-semibold text-slate-700"></label>
@@ -148,7 +199,6 @@
         </div>
       </div>
 
-      <!-- Tab B：直接填寫欄位（免經 AI） -->
       <div id="manDirectPanel" class="hidden space-y-3 text-xs">
         <div>
           <label id="lblDirSummary" class="mb-1 block font-semibold text-slate-700"></label>
@@ -179,7 +229,6 @@
             <textarea id="dirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
           </div>
         </div>
-        <!-- 實戰對戰欄位（選填） -->
         <div class="rounded-xl bg-amber-50/70 p-3 ring-1 ring-amber-200 space-y-2">
           <div id="lblDirSparringHeader" class="font-bold text-amber-900"></div>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -319,8 +368,24 @@
   <div id="printArea" class="hidden p-6 text-slate-900"></div>
 
   <script>
-    // ⚠️ 請貼上你的 Google Apps Script /exec 網址
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz6d6zLs181wNPmhNfN0VsLuF-fEY0mQsMfYlDvMOYBTo9bOzZ6e7HLvNkVEZImiZfw/exec";
+    function getGasApiUrl() {
+      const hardcoded = String(window.GAS_API_URL || "").trim();
+      if (hardcoded && !hardcoded.includes("貼上你條真實ID")) {
+        localStorage.setItem("fencing_gas_api_url", hardcoded);
+        return hardcoded;
+      }
+      return localStorage.getItem("fencing_gas_api_url") || "";
+    }
+
+    function saveManualGasUrl() {
+      const val = (document.getElementById("quickGasInput") || {}).value.trim();
+      if (!val || !val.includes("/exec")) {
+        alert("請貼上以 /exec 結尾的完整 Apps Script 網址。");
+        return;
+      }
+      localStorage.setItem("fencing_gas_api_url", val);
+      loadInitialData();
+    }
 
     const params = new URLSearchParams(window.location.search);
     const INITIAL_RECORD_ID = params.get("id") || "";
@@ -333,6 +398,7 @@
     let isScopedLock = false;
     let currentLang = localStorage.getItem("fencing_ui_lang") || "zh";
     let currentView = localStorage.getItem("fencing_view_mode") || "table";
+    let statsExpanded = localStorage.getItem("fencing_stats_expanded") === "1";
     let currentTypeFilter = "";
     let currentCategoryFilter = "";
     let selectedSkillTag = "";
@@ -340,13 +406,17 @@
     let searchQuery = "";
     let selectedOpponent = "";
     let activeDetailId = "";
+    let selectedIds = [];
+    let shareTargetIds = [];
 
-    // 供安全索引點擊使用，避免名稱含引號時破壞 onclick
     let renderedCategories = [];
     let renderedSkillTags = [];
     let renderedOpponents = [];
 
-    // 手動輸入與語音控制狀態
+    let isBatchUploading = false;
+    let batchCancelled = false;
+    let batchQueue = [];
+
     let manualTab = "ai";
     let speechRec = null;
     let isDictating = false;
@@ -361,17 +431,18 @@
         appTitle: "🤺 劍擊學習筆記",
         printTop: "🖨️ 列印",
         refresh: "🔄 重新整理",
-        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」`,
-        uploading: (s) => `⏳ 正在為「${s}」分析錄音（約 5-15 秒）...`,
-        manualAddBtn: "✍️ 手動／語音新增筆記",
+        uploadBtn: (s) => `🎙️ 上載「${s}」錄音（可多選）`,
+        uploadingBatch: (done, total) => `⏳ 批量分析中 (${done}/${total})...`,
+        manualAddBtn: "✍️ 手動／語音新增",
         addStudent: "+ 新增",
         addStudentPrompt: "請輸入新學生姓名：",
         loading: "正在載入紀錄...",
         loadFailed: "載入失敗：",
-        missingGasUrl: "尚未於 index.html 填入真實的 GAS_API_URL。",
-        statsTitle: (s, n) => `📊 ${s} 訓練統計（共 ${n} 堂）`,
-        filterHintAll: "點擊統計卡或下方技術標籤即可篩選課堂",
-        filterHintActive: (t) => `目前篩選：${t}`,
+        pasteGasPromptTitle: "⚠️ 尚未於 index.html 第 8 行設定 GAS_API_URL（或你可直接貼喺下面即刻使用）：",
+        pasteGasBtn: "儲存並載入",
+        compactTotal: (n) => `共 ${n} 堂：`,
+        expandStats: (n) => `▾ 技術分佈與標籤 (${n})`,
+        collapseStats: "▴ 收起技術統計",
         sessionPrivate: "個人課",
         sessionGroup: "團體課",
         sessionSparring: "實戰",
@@ -403,9 +474,26 @@
         aiGuidePrefix: "助教引導：",
         btnVideo: "🎬 片",
         btnNoVideoTitle: "尚未連結 YouTube 影片，可按「修改」貼上連結",
+        btnShare: "📤 分享",
+        btnShareCoach: "📤 分享給教練",
         btnDetails: "詳情",
         btnEdit: "修改",
         btnDelete: "刪除",
+        selectedCount: (n) => `☑️ 已勾選 ${n} 堂筆記`,
+        clearSelection: "取消勾選",
+        printSelected: "🖨️ 列印已選",
+        shareModalTitle: "📤 分享筆記給教練",
+        shareIncReflections: "包含學生反思",
+        shareIncSparring: "包含實戰分析",
+        shareIncTranscript: "包含語音逐字稿",
+        shareIncLink: "附帶唯讀網頁連結",
+        sharePreviewLabel: "預覽與微調內容（可直接發送至 WhatsApp / Signal）：",
+        btnCopyShareLink: "🔗 複製連結",
+        btnCopyShareText: "📋 複製文字",
+        btnNativeShare: "📲 分享 (WhatsApp / Signal)",
+        copiedSuccess: "✅ 已複製文字！可直接貼上發送給教練。",
+        linkCopiedSuccess: "✅ 已複製唯讀網頁連結！",
+        selectAtLeastOne: "請先勾選至少一堂筆記。",
         backToList: (s) => `← 返回 ${s} 筆記列表`,
         whyToLearn: "💡 學習目的：",
         keyTakeaways: "📝 學習重點",
@@ -431,6 +519,15 @@
         boutsEmpty: "尚未有包含對手名稱的實戰紀錄。",
         boutsAllOpponents: "全部對手",
         boutsCount: (o, n) => `與「${o}」的過往對戰紀錄（共 ${n} 場）`,
+        batchProcessing: (idx, total, name) => `⏳ 正在分析 (${idx}/${total})：${name}`,
+        batchDone: (ok, err) => `✅ 批量處理完成：成功 ${ok} 條` + (err ? `，失敗 ${err} 條` : ""),
+        batchStopped: (ok, total) => `⏹️ 已停止餘下排程（已完成 ${ok}/${total} 條）`,
+        batchStopBtn: "⏹️ 停止餘下",
+        batchCloseBtn: "✕ 關閉進度",
+        batchQueued: "排隊中",
+        batchRunning: "分析中...",
+        batchCancelled: "已取消",
+        batchView: "查看",
         manualModalTitle: "✍️ 新增學習筆記（文字／現場錄音）",
         manTabAi: "✨ 文字或現場語音（AI 自動整理）",
         manTabDirect: "📝 直接填寫欄位（免經 AI）",
@@ -494,17 +591,18 @@
         appTitle: "🤺 Fencing Learning Notes",
         printTop: "🖨️ Print",
         refresh: "🔄 Refresh",
-        uploadBtn: (s) => `🎙️ Upload Voice Memo to ${s}`,
-        uploading: (s) => `⏳ Analyzing audio for ${s} (5-15s)...`,
-        manualAddBtn: "✍️ Manual / Voice Entry",
+        uploadBtn: (s) => `🎙️ Upload ${s} Audio (Multi)`,
+        uploadingBatch: (done, total) => `⏳ Analyzing (${done}/${total})...`,
+        manualAddBtn: "✍️ Manual / Voice",
         addStudent: "+ Add",
         addStudentPrompt: "Enter new student name:",
         loading: "Loading records...",
         loadFailed: "Load failed: ",
-        missingGasUrl: "Please set your real GAS_API_URL in index.html.",
-        statsTitle: (s, n) => `📊 ${s} Training Stats (${n} Sessions)`,
-        filterHintAll: "Tap a stat card or skill tag to filter",
-        filterHintActive: (t) => `Active Filter: ${t}`,
+        pasteGasPromptTitle: "⚠️ GAS_API_URL is not set on Line 8 of index.html (or paste it below to start now):",
+        pasteGasBtn: "Save & Load",
+        compactTotal: (n) => `${n} Sessions:`,
+        expandStats: (n) => `▾ Skills & Tags (${n})`,
+        collapseStats: "▴ Hide Stats",
         sessionPrivate: "Private",
         sessionGroup: "Group",
         sessionSparring: "Sparring",
@@ -536,9 +634,26 @@
         aiGuidePrefix: "Coach Prompt: ",
         btnVideo: "🎬 Video",
         btnNoVideoTitle: "No YouTube link yet. Click Edit to add.",
+        btnShare: "📤 Share",
+        btnShareCoach: "📤 Share to Coach",
         btnDetails: "Details",
         btnEdit: "Edit",
         btnDelete: "Delete",
+        selectedCount: (n) => `☑️ ${n} notes selected`,
+        clearSelection: "Clear",
+        printSelected: "🖨️ Print Selected",
+        shareModalTitle: "📤 Share Notes with Coach",
+        shareIncReflections: "Include Student Reflections",
+        shareIncSparring: "Include Sparring Analysis",
+        shareIncTranscript: "Include Full Transcript",
+        shareIncLink: "Include Read-Only Web Link",
+        sharePreviewLabel: "Preview & Edit Message (Ready for WhatsApp / Signal):",
+        btnCopyShareLink: "🔗 Copy Link",
+        btnCopyShareText: "📋 Copy Text",
+        btnNativeShare: "📲 Share via App",
+        copiedSuccess: "✅ Copied! Ready to paste to coach.",
+        linkCopiedSuccess: "✅ Read-only link copied!",
+        selectAtLeastOne: "Please select at least one note first.",
         backToList: (s) => `← Back to ${s}'s Notes`,
         whyToLearn: "💡 Purpose: ",
         keyTakeaways: "📝 Key Takeaways",
@@ -564,6 +679,15 @@
         boutsEmpty: "No sparring records with opponent names yet.",
         boutsAllOpponents: "All Opponents",
         boutsCount: (o, n) => `Bouts vs "${o}" (${n})`,
+        batchProcessing: (idx, total, name) => `⏳ Analyzing (${idx}/${total}): ${name}`,
+        batchDone: (ok, err) => `✅ Batch finished: ${ok} succeeded` + (err ? `, ${err} failed` : ""),
+        batchStopped: (ok, total) => `⏹️ Queue stopped (${ok}/${total} completed)`,
+        batchStopBtn: "⏹️ Stop Queue",
+        batchCloseBtn: "✕ Close",
+        batchQueued: "Queued",
+        batchRunning: "Analyzing...",
+        batchCancelled: "Cancelled",
+        batchView: "View",
         manualModalTitle: "✍️ Add Learning Note (Text / Live Voice)",
         manTabAi: "✨ Text or Live Voice (AI Organized)",
         manTabDirect: "📝 Direct Form Entry (No AI)",
@@ -627,14 +751,14 @@
 
     const STUDENT_THEMES = {
       Hailey: {
-        bodyClass: "min-h-screen bg-[#FCE7F3] px-3 py-6 text-slate-900 transition-colors duration-200",
+        bodyClass: "min-h-screen bg-[#FCE7F3] px-3 py-5 text-slate-900 transition-colors duration-200",
         folderBgClass: "bg-[#FFF5F8]",
         folderBorderClass: "border-pink-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-pink-300 bg-[#FFF5F8] px-5 pt-2.5 pb-2.5 text-sm font-bold text-pink-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-pink-200 bg-pink-200/75 px-5 pt-2 pb-2 text-sm font-medium text-pink-900 hover:bg-pink-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
-        detailBtnClass: "rounded-lg bg-pink-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-pink-800",
-        statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-4",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-3 py-2.5 text-center text-xs sm:text-sm font-medium text-white hover:bg-pink-800 transition-colors",
+        detailBtnClass: "rounded-lg bg-pink-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-pink-800",
+        statsSectionClass: "rounded-xl bg-pink-100/60 p-2.5 sm:p-3 ring-1 ring-pink-200 space-y-2.5",
         cardClass: "rounded-xl border border-pink-200 bg-white/95 p-4 space-y-2.5 hover:border-pink-300",
         subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-pink-200",
         barFillClass: "h-full rounded-full bg-pink-600",
@@ -644,14 +768,14 @@
         activeViewBtnClass: "rounded-lg bg-pink-700 px-3 py-1.5 text-xs font-semibold text-white",
       },
       Hayden: {
-        bodyClass: "min-h-screen bg-[#D8F3EE] px-3 py-6 text-slate-900 transition-colors duration-200",
+        bodyClass: "min-h-screen bg-[#D8F3EE] px-3 py-5 text-slate-900 transition-colors duration-200",
         folderBgClass: "bg-[#EFFBF9]",
         folderBorderClass: "border-teal-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-teal-300 bg-[#EFFBF9] px-5 pt-2.5 pb-2.5 text-sm font-bold text-teal-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-teal-200 bg-teal-200/75 px-5 pt-2 pb-2 text-sm font-medium text-teal-900 hover:bg-teal-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
-        detailBtnClass: "rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800",
-        statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-4",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-3 py-2.5 text-center text-xs sm:text-sm font-medium text-white hover:bg-teal-800 transition-colors",
+        detailBtnClass: "rounded-lg bg-teal-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-teal-800",
+        statsSectionClass: "rounded-xl bg-teal-100/60 p-2.5 sm:p-3 ring-1 ring-teal-200 space-y-2.5",
         cardClass: "rounded-xl border border-teal-200 bg-white/95 p-4 space-y-2.5 hover:border-teal-300",
         subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-teal-200",
         barFillClass: "h-full rounded-full bg-teal-600",
@@ -661,14 +785,14 @@
         activeViewBtnClass: "rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white",
       },
       _default: {
-        bodyClass: "min-h-screen bg-slate-100 px-3 py-6 text-slate-900 transition-colors duration-200",
+        bodyClass: "min-h-screen bg-slate-100 px-3 py-5 text-slate-900 transition-colors duration-200",
         folderBgClass: "bg-white",
         folderBorderClass: "border-slate-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-slate-300 bg-white px-5 pt-2.5 pb-2.5 text-sm font-bold text-slate-900",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-slate-300 bg-slate-200/80 px-5 pt-2 pb-2 text-sm font-medium text-slate-600 hover:bg-slate-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
-        detailBtnClass: "rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800",
-        statsSectionClass: "rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 space-y-4",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-3 py-2.5 text-center text-xs sm:text-sm font-medium text-white hover:bg-slate-800 transition-colors",
+        detailBtnClass: "rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800",
+        statsSectionClass: "rounded-xl bg-slate-50 p-2.5 sm:p-3 ring-1 ring-slate-200 space-y-2.5",
         cardClass: "rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 hover:border-slate-300",
         subCardClass: "rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200",
         barFillClass: "h-full rounded-full bg-slate-800",
@@ -686,9 +810,7 @@
     }
     function isSafeHttpUrl(url) { return /^https?:\/\/.+/i.test(String(url || "").trim()); }
     function linesToArray(text) { return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean); }
-    function getTodayHK() {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong" }).format(new Date());
-    }
+    function getTodayHK() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong" }).format(new Date()); }
     function requireSecret() {
       let s = localStorage.getItem("fencing_api_secret") || "";
       if (!s) {
@@ -712,6 +834,12 @@
       currentLang = currentLang === "zh" ? "en" : "zh";
       localStorage.setItem("fencing_ui_lang", currentLang);
       renderAll();
+    }
+
+    function toggleStatsDrawer() {
+      statsExpanded = !statsExpanded;
+      localStorage.setItem("fencing_stats_expanded", statsExpanded ? "1" : "0");
+      renderStats();
     }
 
     function setViewMode(mode) {
@@ -763,6 +891,52 @@
       renderList();
     }
 
+    // --- ☑️ 勾選多堂分享／列印 ---
+    function toggleSelectRecord(id) {
+      const idx = selectedIds.indexOf(id);
+      if (idx === -1) selectedIds.push(id);
+      else selectedIds.splice(idx, 1);
+      renderSelectionBar();
+      renderList();
+    }
+
+    function toggleSelectAllDisplayed(checked) {
+      const visibleIds = getDisplayedRecords().map((r) => r.id);
+      if (checked) {
+        visibleIds.forEach((id) => {
+          if (selectedIds.indexOf(id) === -1) selectedIds.push(id);
+        });
+      } else {
+        selectedIds = selectedIds.filter((id) => visibleIds.indexOf(id) === -1);
+      }
+      renderSelectionBar();
+      renderList();
+    }
+
+    function clearSelection() {
+      selectedIds = [];
+      renderSelectionBar();
+      renderList();
+    }
+
+    function renderSelectionBar() {
+      const tr = t();
+      const bar = document.getElementById("selectionBar");
+      if (!selectedIds.length) {
+        bar.classList.add("hidden");
+        bar.innerHTML = "";
+        return;
+      }
+      bar.classList.remove("hidden");
+      bar.innerHTML = `
+        <span class="font-bold text-indigo-950">${esc(tr.selectedCount(selectedIds.length))}</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="openShareModal()" class="rounded-lg bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700">${esc(tr.btnShareCoach)}</button>
+          <button onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50">${esc(tr.printSelected)}</button>
+          <button onclick="clearSelection()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50">${esc(tr.clearSelection)}</button>
+        </div>`;
+    }
+
     function renderStaticLabels() {
       const tr = t();
       document.getElementById("appTitle").textContent = tr.appTitle;
@@ -779,7 +953,7 @@
       const cornerClass = activeIdx === 0 ? "rounded-tl-none" : "rounded-tl-2xl";
       document.getElementById("pageBody").className = theme.bodyClass;
       document.getElementById("folderBody").className =
-        `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200`;
+        `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-3.5 sm:p-5 shadow-sm space-y-3.5 transition-colors duration-200`;
       document.getElementById("uploadBtn").className = theme.uploadBtnClass;
     }
 
@@ -799,7 +973,9 @@
         .join("");
       const addBtn = isScopedLock ? "" : `<button onclick="promptAddStudent()" class="mb-1 ml-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white/60">${esc(tr.addStudent)}</button>`;
       tabsEl.innerHTML = tabButtons + addBtn;
-      document.getElementById("uploadBtnText").textContent = tr.uploadBtn(currentStudent);
+      if (!isBatchUploading) {
+        document.getElementById("uploadBtnText").textContent = tr.uploadBtn(currentStudent);
+      }
     }
 
     function renderToolbar() {
@@ -842,10 +1018,13 @@
         chipsEl.classList.add("hidden");
         chipsEl.innerHTML = "";
       }
+
+      renderSelectionBar();
     }
 
     function switchTab(name) {
       currentStudent = name;
+      selectedIds = [];
       clearAllFilters();
       closeDetail();
     }
@@ -944,31 +1123,29 @@
         return;
       }
       sec.className = theme.statsSectionClass;
-      document.getElementById("statsTitle").textContent = tr.statsTitle(currentStudent, stats.totalSessions);
 
-      const activeNotes = [];
-      if (currentTypeFilter) activeNotes.push(getSessionBadge(currentTypeFilter).label);
-      if (currentCategoryFilter) activeNotes.push(currentCategoryFilter);
-      if (selectedSkillTag) activeNotes.push(selectedSkillTag);
-      document.getElementById("filterHint").textContent = activeNotes.length
-        ? tr.filterHintActive(activeNotes.join(" + "))
-        : tr.filterHintAll;
-
-      const cardSpec = [
-        { key: "private", label: tr.sessionPrivate, count: stats.sessionCounts.private, activeRing: "ring-2 ring-purple-500 bg-purple-50", base: "bg-white/90 ring-1 ring-purple-200 hover:bg-purple-50/70", numCls: "text-purple-800" },
-        { key: "group", label: tr.sessionGroup, count: stats.sessionCounts.group, activeRing: "ring-2 ring-sky-500 bg-sky-50", base: "bg-white/90 ring-1 ring-sky-200 hover:bg-sky-50/70", numCls: "text-sky-800" },
-        { key: "sparring", label: tr.sessionSparring, count: stats.sessionCounts.sparring, activeRing: "ring-2 ring-amber-500 bg-amber-50", base: "bg-white/90 ring-1 ring-amber-200 hover:bg-amber-50/70", numCls: "text-amber-800" },
+      const pills = [
+        { key: "private", label: tr.sessionPrivate, count: stats.sessionCounts.private, active: "bg-purple-700 text-white", idle: "bg-white/95 text-purple-900 ring-1 ring-purple-200 hover:bg-purple-50" },
+        { key: "group", label: tr.sessionGroup, count: stats.sessionCounts.group, active: "bg-sky-700 text-white", idle: "bg-white/95 text-sky-900 ring-1 ring-sky-200 hover:bg-sky-50" },
+        { key: "sparring", label: tr.sessionSparring, count: stats.sessionCounts.sparring, active: "bg-amber-600 text-white", idle: "bg-white/95 text-amber-900 ring-1 ring-amber-200 hover:bg-amber-50" },
       ];
 
-      document.getElementById("statsCards").innerHTML = cardSpec
-        .map(
-          (c) => `
-          <button onclick="setTypeFilter('${c.key}')" class="rounded-xl p-2.5 text-center transition ${currentTypeFilter === c.key ? c.activeRing : c.base}">
-            <div class="text-lg font-bold ${c.numCls}">${c.count}</div>
-            <div class="text-xs font-medium text-slate-600">${esc(c.label)}</div>
-          </button>`
-        )
-        .join("");
+      document.getElementById("statsCompactBar").innerHTML =
+        `<span class="font-bold text-slate-700">📊 ${esc(tr.compactTotal(stats.totalSessions))}</span>` +
+        pills
+          .map(
+            (p) =>
+              `<button onclick="setTypeFilter('${p.key}')" class="rounded-full px-2.5 py-0.5 font-semibold transition ${
+                currentTypeFilter === p.key ? p.active : p.idle
+              }">${esc(p.label)} ${p.count}</button>`
+          )
+          .join("");
+
+      const toggleBtn = document.getElementById("toggleStatsBtn");
+      toggleBtn.textContent = statsExpanded ? tr.collapseStats : tr.expandStats(stats.skillTags.length);
+
+      const drawer = document.getElementById("statsDrawer");
+      drawer.classList.toggle("hidden", !statsExpanded);
 
       const visibleCats = stats.skillCategoryStats.filter((s) => s.count > 0);
       renderedCategories = visibleCats.map((s) => s.category);
@@ -989,7 +1166,6 @@
       document.getElementById("statsBars").innerHTML =
         `<div class="text-[11px] font-semibold text-slate-600">${esc(tr.skillDistribution)}</div>` + barsHtml;
 
-      // 🏷️ 技術 Tag 庫
       document.getElementById("skillTagsHeading").textContent = tr.skillTagsHeading;
       const allBtn = document.getElementById("tagFilterAllBtn");
       const newBtn = document.getElementById("tagFilterNewBtn");
@@ -1027,7 +1203,6 @@
           .join("");
       }
 
-      // 學習歷程小面板：一撳即睇邊幾堂學過
       const tlBox = document.getElementById("skillTimelineBox");
       const activeTagObj = stats.skillTags.find((x) => x.name === selectedSkillTag);
       if (activeTagObj) {
@@ -1065,9 +1240,9 @@
     function videoButtonHtml(rec) {
       const tr = t();
       if (isSafeHttpUrl(rec.youtube_url)) {
-        return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
+        return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
       }
-      return `<button onclick="handleMissingVideo('${esc(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
+      return `<button onclick="handleMissingVideo('${esc(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
     }
 
     function handleMissingVideo(id) {
@@ -1077,6 +1252,8 @@
     function renderTable(list) {
       const tr = t();
       const theme = getTheme(currentStudent);
+      const allChecked = list.length > 0 && list.every((r) => selectedIds.indexOf(r.id) !== -1);
+
       const rowsHtml = list
         .map((rec) => {
           const badge = getSessionBadge(rec.session_type);
@@ -1084,12 +1261,16 @@
           const reflections = rec.student_reflections || [];
           const hasReflections = reflections.length > 0;
           const reflectionItems = hasReflections ? reflections : takeaways;
+          const isChecked = selectedIds.indexOf(rec.id) !== -1;
           const skillChips = (rec.skills_detected || [])
             .map((s) => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">${esc(s.skill_name)}</span>`)
             .join(" ");
 
           return `
-            <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
+            <tr class="border-t ${theme.tableBorderClass} ${isChecked ? "bg-indigo-50/70" : "bg-white/85"} align-top hover:bg-white">
+              <td class="w-px whitespace-nowrap px-2 py-3 text-center">
+                <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleSelectRecord('${esc(rec.id)}')" class="h-3.5 w-3.5 rounded border-slate-300" />
+              </td>
               <td class="w-px whitespace-nowrap px-2 py-3 text-[11px] font-medium text-slate-700">${esc(rec.date)}</td>
               <td class="w-px whitespace-nowrap px-1.5 py-3">
                 <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
@@ -1114,6 +1295,7 @@
               <td class="w-px whitespace-nowrap px-2 py-3">
                 <div class="flex flex-col gap-1.5">
                   ${videoButtonHtml(rec)}
+                  <button onclick="openShareModal('${esc(rec.id)}')" class="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100">${esc(tr.btnShare)}</button>
                   <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
                   <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
                   <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
@@ -1125,9 +1307,12 @@
 
       return `
         <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm">
-          <table class="w-full min-w-[600px] border-collapse text-left">
+          <table class="w-full min-w-[620px] border-collapse text-left">
             <thead>
               <tr class="${theme.tableHeaderClass} text-xs font-bold">
+                <th class="w-px px-2 py-2.5 text-center">
+                  <input type="checkbox" ${allChecked ? "checked" : ""} onchange="toggleSelectAllDisplayed(this.checked)" class="h-3.5 w-3.5 rounded border-slate-300" />
+                </th>
                 <th class="w-px whitespace-nowrap px-2 py-2.5">${esc(tr.colDate)}</th>
                 <th class="w-px whitespace-nowrap px-1.5 py-2.5">${esc(tr.colType)}</th>
                 <th class="w-[52%] px-2.5 py-2.5">${esc(tr.colNotes)}</th>
@@ -1147,15 +1332,18 @@
         .map((rec) => {
           const badge = getSessionBadge(rec.session_type);
           const reflections = rec.student_reflections || [];
+          const isChecked = selectedIds.indexOf(rec.id) !== -1;
           return `
-            <article class="${theme.cardClass}">
+            <article class="${theme.cardClass} ${isChecked ? "ring-2 ring-indigo-500" : ""}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
+                  <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleSelectRecord('${esc(rec.id)}')" class="h-4 w-4 rounded border-slate-300" />
                   <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
                   <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   ${videoButtonHtml(rec)}
+                  <button onclick="openShareModal('${esc(rec.id)}')" class="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">${esc(tr.btnShare)}</button>
                   <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
                   <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
                   <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
@@ -1231,15 +1419,18 @@
       const cards = filteredBouts
         .map((rec) => {
           const sp = rec.sparring_details;
+          const isChecked = selectedIds.indexOf(rec.id) !== -1;
           return `
-            <div class="${theme.cardClass}">
+            <div class="${theme.cardClass} ${isChecked ? "ring-2 ring-indigo-500" : ""}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
+                  <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleSelectRecord('${esc(rec.id)}')" class="h-4 w-4 rounded border-slate-300" />
                   <span class="font-bold text-slate-900">${esc(rec.date)}</span>
                   <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">${esc(sp.opponent_name)}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                   ${videoButtonHtml(rec)}
+                  <button onclick="openShareModal('${esc(rec.id)}')" class="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100">${esc(tr.btnShare)}</button>
                   <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
                 </div>
               </div>
@@ -1332,6 +1523,7 @@
           <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
           <div class="flex flex-wrap items-center gap-1.5">
             ${videoButtonHtml(rec)}
+            <button onclick="openShareModal('${esc(rec.id)}')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.btnShareCoach)}</button>
             <button onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.printTop)}</button>
             <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
             <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
@@ -1400,6 +1592,149 @@
       URL.revokeObjectURL(url);
     }
 
+    // --- 📤 分享給教練模組 ---
+    function getShareReadOnlyUrl() {
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const codeParam = INITIAL_CODE ? `&code=${encodeURIComponent(INITIAL_CODE)}` : "";
+      if (shareTargetIds.length === 1) {
+        const rec = allRecords.find((r) => r.id === shareTargetIds[0]);
+        if (rec) {
+          return `${base}?id=${encodeURIComponent(rec.id)}&student=${encodeURIComponent(rec.student || currentStudent)}${codeParam}`;
+        }
+      }
+      return `${base}?student=${encodeURIComponent(currentStudent)}${codeParam}`;
+    }
+
+    function openShareModal(singleId) {
+      const tr = t();
+      shareTargetIds = singleId ? [singleId] : selectedIds.slice();
+      if (!shareTargetIds.length) {
+        alert(tr.selectAtLeastOne);
+        return;
+      }
+
+      document.getElementById("shareModalTitle").textContent = tr.shareModalTitle;
+      document.getElementById("lblShareIncReflections").textContent = tr.shareIncReflections;
+      document.getElementById("lblShareIncSparring").textContent = tr.shareIncSparring;
+      document.getElementById("lblShareIncTranscript").textContent = tr.shareIncTranscript;
+      document.getElementById("lblShareIncLink").textContent = tr.shareIncLink;
+      document.getElementById("lblSharePreview").textContent = tr.sharePreviewLabel;
+      document.getElementById("btnCopyShareLink").textContent = tr.btnCopyShareLink;
+      document.getElementById("btnCopyShareText").textContent = tr.btnCopyShareText;
+      document.getElementById("btnNativeShare").textContent = tr.btnNativeShare;
+      document.getElementById("shareFeedback").classList.add("hidden");
+
+      refreshSharePreview();
+      const m = document.getElementById("shareModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeShareModal() {
+      const m = document.getElementById("shareModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function refreshSharePreview() {
+      const tr = t();
+      const incRef = document.getElementById("shareIncReflections").checked;
+      const incSpar = document.getElementById("shareIncSparring").checked;
+      const incTrans = document.getElementById("shareIncTranscript").checked;
+      const incLink = document.getElementById("shareIncLink").checked;
+
+      const targets = shareTargetIds
+        .map((id) => allRecords.find((r) => r.id === id))
+        .filter(Boolean);
+
+      const blocks = targets.map((rec) => {
+        const badge = getSessionBadge(rec.session_type).label;
+        const lines = [];
+        lines.push(`🤺 ${rec.student || currentStudent} 劍擊紀錄｜${rec.date} (${badge})`);
+        if (rec.summary) lines.push(`📌 摘要：${rec.summary}`);
+        if ((rec.key_takeaways || []).length) {
+          lines.push(`📝 學習重點：\n${rec.key_takeaways.map((k) => `• ${k}`).join("\n")}`);
+        }
+        if ((rec.coach_feedback || []).length) {
+          lines.push(`🗣️ 教練指導：\n${rec.coach_feedback.map((c) => `• ${c}`).join("\n")}`);
+        }
+        if (rec.next_focus) {
+          lines.push(`⏭️ 下次練習焦點：${rec.next_focus}`);
+        }
+        if (incRef && (rec.student_reflections || []).length) {
+          lines.push(`🪞 學生自我反思：\n${rec.student_reflections.map((r) => `• ${r}`).join("\n")}`);
+        }
+        const sp = rec.sparring_details || {};
+        if (incSpar && sp.opponent_name) {
+          lines.push(`⚔️ 實戰對手：${sp.opponent_name}${sp.score ? `（${sp.score}）` : ""}`);
+          if (sp.why_lost && sp.why_lost.detail) {
+            lines.push(`   失分原因 (${sp.why_lost.category || "-"})：${sp.why_lost.detail}`);
+          }
+          if (sp.next_bout_strategy) {
+            lines.push(`   下次策略：${sp.next_bout_strategy}`);
+          }
+        }
+        if (isSafeHttpUrl(rec.youtube_url)) {
+          lines.push(`🎬 課堂影片：${rec.youtube_url}`);
+        }
+        if (incTrans && rec.raw_transcript) {
+          lines.push(`🎙️ 錄音逐字稿：\n${rec.raw_transcript}`);
+        }
+        return lines.join("\n");
+      });
+
+      let fullText = blocks.join("\n\n--------------------\n\n");
+      if (incLink) {
+        fullText += `\n\n🔗 唯讀網頁詳情：\n${getShareReadOnlyUrl()}`;
+      }
+      document.getElementById("sharePreviewText").value = fullText;
+    }
+
+    function showShareFeedback(msg) {
+      const el = document.getElementById("shareFeedback");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    async function copyShareText() {
+      const text = document.getElementById("sharePreviewText").value;
+      try {
+        await navigator.clipboard.writeText(text);
+        showShareFeedback(t().copiedSuccess);
+      } catch (e) {
+        const ta = document.getElementById("sharePreviewText");
+        ta.select();
+        document.execCommand("copy");
+        showShareFeedback(t().copiedSuccess);
+      }
+    }
+
+    async function copyShareLinkOnly() {
+      const url = getShareReadOnlyUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        showShareFeedback(t().linkCopiedSuccess);
+      } catch (e) {
+        prompt("複製連結：", url);
+      }
+    }
+
+    async function nativeShareToCoach() {
+      const text = document.getElementById("sharePreviewText").value;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `${currentStudent} 劍擊學習筆記`,
+            text: text,
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      await copyShareText();
+    }
+
     // --- 技術標籤解析與格式化 ---
     function parseSkillTagsInput(text) {
       return String(text || "")
@@ -1426,6 +1761,181 @@
       return (skills || [])
         .map((s) => `${s.category || "進階戰術"}:${s.skill_name}${s.is_new_skill ? "★" : ""}`)
         .join(", ");
+    }
+
+    // --- 批量多選上載排程 ---
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("讀取檔案失敗"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderBatchProgress(activeIdx) {
+      const tr = t();
+      const box = document.getElementById("batchProgressBox");
+      if (!batchQueue.length) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+
+      const total = batchQueue.length;
+      const doneCount = batchQueue.filter((q) => q.status === "done").length;
+      const errCount = batchQueue.filter((q) => q.status === "error").length;
+      const finishedCount = batchQueue.filter((q) => q.status !== "pending" && q.status !== "processing").length;
+      const pct = Math.round((finishedCount / total) * 100);
+
+      let headerText = "";
+      if (isBatchUploading) {
+        const cur = batchQueue[activeIdx];
+        headerText = tr.batchProcessing(Math.min(activeIdx + 1, total), total, cur ? cur.file.name : "");
+      } else if (batchCancelled) {
+        headerText = tr.batchStopped(doneCount, total);
+      } else {
+        headerText = tr.batchDone(doneCount, errCount);
+      }
+
+      const actionBtn = isBatchUploading
+        ? `<button onclick="stopBatchUpload()" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">${esc(tr.batchStopBtn)}</button>`
+        : `<button onclick="closeBatchBox()" class="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">${esc(tr.batchCloseBtn)}</button>`;
+
+      const itemsHtml = batchQueue
+        .map((item) => {
+          let icon = "⏸️";
+          let statusCls = "text-slate-500";
+          let rightExtra = esc(tr.batchQueued);
+          if (item.status === "processing") {
+            icon = "⏳";
+            statusCls = "text-indigo-700 font-semibold";
+            rightExtra = esc(tr.batchRunning);
+          } else if (item.status === "done") {
+            icon = "✅";
+            statusCls = "text-emerald-700 font-semibold";
+            rightExtra = `${esc(item.date)} <button onclick="openDetail('${esc(item.recordId)}')" class="ml-1 underline text-indigo-700">${esc(tr.batchView)}</button>`;
+          } else if (item.status === "error") {
+            icon = "❌";
+            statusCls = "text-rose-700";
+            rightExtra = esc(item.message);
+          } else if (item.status === "cancelled") {
+            icon = "⏹️";
+            statusCls = "text-slate-400";
+            rightExtra = esc(tr.batchCancelled);
+          }
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
+              <span class="truncate font-medium text-slate-700">${icon} ${esc(item.file.name)}</span>
+              <span class="shrink-0 text-[11px] ${statusCls}">${rightExtra}</span>
+            </div>`;
+        })
+        .join("");
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-slate-800">${esc(headerText)}</span>
+          ${actionBtn}
+        </div>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:${pct}%"></div>
+        </div>
+        <div class="max-h-40 space-y-1 overflow-y-auto pr-0.5">${itemsHtml}</div>`;
+    }
+
+    function stopBatchUpload() { batchCancelled = true; }
+
+    function closeBatchBox() {
+      if (isBatchUploading) return;
+      batchQueue = [];
+      document.getElementById("batchProgressBox").classList.add("hidden");
+    }
+
+    async function processAudioFiles(files) {
+      if (!files || !files.length || isBatchUploading) return;
+      const apiUrl = getGasApiUrl();
+      if (!apiUrl) { loadInitialData(); return; }
+      const tr = t();
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const errBox = document.getElementById("errorBox");
+      errBox.classList.add("hidden");
+
+      const targetStudent = currentStudent;
+      batchQueue = Array.from(files).map((file) => ({
+        file,
+        status: "pending",
+        message: "",
+        date: "",
+        recordId: "",
+      }));
+      isBatchUploading = true;
+      batchCancelled = false;
+
+      let lastRecordId = "";
+      for (let i = 0; i < batchQueue.length; i++) {
+        if (batchCancelled) {
+          for (let j = i; j < batchQueue.length; j++) batchQueue[j].status = "cancelled";
+          break;
+        }
+
+        const item = batchQueue[i];
+        item.status = "processing";
+        document.getElementById("uploadBtnText").textContent = tr.uploadingBatch(i + 1, batchQueue.length);
+        renderBatchProgress(i);
+
+        try {
+          const base64 = await readFileAsDataURL(item.file);
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "analyze",
+              secret,
+              student: targetStudent,
+              viewStudent: INITIAL_STUDENT || "",
+              accessCode: INITIAL_CODE || secret,
+              fileName: item.file.name,
+              fileDate: item.file.lastModified ? new Date(item.file.lastModified).toISOString() : "",
+              mimeType: item.file.type,
+              audioBase64: base64,
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            if (data.error === "Unauthorized") {
+              localStorage.removeItem("fencing_api_secret");
+              batchCancelled = true;
+            }
+            throw new Error(data.error || "分析失敗");
+          }
+
+          item.status = "done";
+          item.date = data.record.date;
+          item.recordId = data.record.id;
+          lastRecordId = data.record.id;
+
+          allRecords = data.records || [data.record, ...allRecords];
+          if (data.students && data.students.length) studentList = data.students;
+          renderAll();
+        } catch (err) {
+          item.status = "error";
+          item.message = err.message || String(err);
+        }
+
+        renderBatchProgress(i);
+        if (i < batchQueue.length - 1 && !batchCancelled) {
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+
+      isBatchUploading = false;
+      document.getElementById("uploadBtnText").textContent = tr.uploadBtn(currentStudent);
+      renderBatchProgress(batchQueue.length - 1);
+
+      if (batchQueue.length === 1 && lastRecordId) {
+        openDetail(lastRecordId);
+      }
     }
 
     // --- ✍️ 手動／語音新增彈窗 ---
@@ -1520,7 +2030,6 @@
       m.classList.remove("flex");
     }
 
-    // 🎙️ 語音轉文字（Web Speech API）
     function toggleSpeechDictation() {
       const tr = t();
       if (isDictating) {
@@ -1552,9 +2061,7 @@
         }
         box.value = baseText + finalStr + interimStr;
       };
-      speechRec.onerror = function () {
-        stopDictationIfActive();
-      };
+      speechRec.onerror = function () { stopDictationIfActive(); };
       speechRec.onend = function () {
         isDictating = false;
         btn.textContent = tr.dictateStart;
@@ -1581,7 +2088,6 @@
       document.getElementById("voiceStatusText").classList.add("hidden");
     }
 
-    // 🔴 現場錄音並直接送給 AI 聽原聲
     function resetRecordingState() {
       isRecording = false;
       clearInterval(recordTimer);
@@ -1648,6 +2154,8 @@
 
     function sendLiveAudioBlob(blob, mime) {
       const tr = t();
+      const apiUrl = getGasApiUrl();
+      if (!apiUrl) return;
       const secret = requireSecret();
       if (!secret) return;
 
@@ -1660,12 +2168,12 @@
       reader.onload = async function () {
         try {
           const student = document.getElementById("manStudent").value.trim() || currentStudent;
-          const res = await fetch(GAS_API_URL, {
+          const res = await fetch(apiUrl, {
             method: "POST",
             body: JSON.stringify({
               action: "analyze",
-              secret: secret,
-              student: student,
+              secret,
+              student,
               date: document.getElementById("manDate").value,
               sessionType: document.getElementById("manType").value,
               youtubeUrl: document.getElementById("manYoutubeAi").value.trim(),
@@ -1700,6 +2208,8 @@
 
     async function submitManualModal() {
       const tr = t();
+      const apiUrl = getGasApiUrl();
+      if (!apiUrl) return;
       const secret = requireSecret();
       if (!secret) return;
 
@@ -1771,7 +2281,7 @@
       btn.disabled = true;
       btn.textContent = tr.saving;
       try {
-        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+        const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify(payload) });
         const data = await res.json();
         if (!data.ok) {
           if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
@@ -1850,6 +2360,8 @@
     async function submitEditForm(e) {
       e.preventDefault();
       const tr = t();
+      const apiUrl = getGasApiUrl();
+      if (!apiUrl) return;
       const secret = requireSecret();
       if (!secret) return;
 
@@ -1876,7 +2388,7 @@
       };
 
       try {
-        const res = await fetch(GAS_API_URL, {
+        const res = await fetch(apiUrl, {
           method: "POST",
           body: JSON.stringify({
             action: "update",
@@ -1910,6 +2422,8 @@
 
     async function deleteRecord(id) {
       const tr = t();
+      const apiUrl = getGasApiUrl();
+      if (!apiUrl) return;
       const pass = prompt(tr.askDeletePass(id));
       if (!pass) return;
 
@@ -1917,7 +2431,7 @@
       errBox.classList.add("hidden");
 
       try {
-        const res = await fetch(GAS_API_URL, {
+        const res = await fetch(apiUrl, {
           method: "POST",
           body: JSON.stringify({
             action: "delete",
@@ -1931,6 +2445,7 @@
         if (!data.ok) throw new Error(data.error || "Delete failed");
 
         allRecords = data.records || allRecords.filter((r) => r.id !== id);
+        selectedIds = selectedIds.filter((x) => x !== id);
         if (data.students && data.students.length) studentList = data.students;
         closeDetail();
         renderAll();
@@ -1969,6 +2484,8 @@
       const level = (document.querySelector('input[name="printLevel"]:checked') || {}).value || "standard";
       const targets = activeDetailId
         ? allRecords.filter((r) => r.id === activeDetailId)
+        : selectedIds.length > 0
+        ? allRecords.filter((r) => selectedIds.indexOf(r.id) !== -1)
         : getDisplayedRecords();
 
       const bodyHtml = targets
@@ -2019,14 +2536,22 @@
     }
 
     async function loadInitialData() {
-      if (GAS_API_URL.includes("貼上你條真實ID")) {
-        document.getElementById("listView").innerHTML =
-          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(t().missingGasUrl)}</p>`;
+      const apiUrl = getGasApiUrl();
+      const tr = t();
+      if (!apiUrl) {
+        document.getElementById("listView").innerHTML = `
+          <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 ring-1 ring-amber-300 space-y-2.5">
+            <p class="font-semibold">${esc(tr.pasteGasPromptTitle)}</p>
+            <div class="flex flex-wrap gap-2">
+              <input id="quickGasInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-[220px] rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs" />
+              <button onclick="saveManualGasUrl()" class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white">${esc(tr.pasteGasBtn)}</button>
+            </div>
+          </div>`;
         return;
       }
 
       try {
-        const url = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
+        const url = `${apiUrl}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
         const res = await fetch(url);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "無法載入資料");
@@ -2045,60 +2570,16 @@
         if (INITIAL_RECORD_ID) openDetail(INITIAL_RECORD_ID);
       } catch (err) {
         document.getElementById("listView").innerHTML =
-          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(err.message)}</p>`;
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(tr.loadFailed)}${esc(err.message)}</p>`;
       }
     }
 
-    document.getElementById("audioInput").addEventListener("change", function (e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const tr = t();
-      const secret = requireSecret();
-      if (!secret) {
-        e.target.value = "";
-        return;
+    document.getElementById("audioInput").addEventListener("change", async function (e) {
+      const files = e.target.files;
+      if (files && files.length) {
+        await processAudioFiles(files);
       }
-
-      const errBox = document.getElementById("errorBox");
-      const btnText = document.getElementById("uploadBtnText");
-      errBox.classList.add("hidden");
-      btnText.textContent = tr.uploading(currentStudent);
-
-      const reader = new FileReader();
-      reader.onload = async function () {
-        try {
-          const res = await fetch(GAS_API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-              action: "analyze",
-              secret,
-              student: currentStudent,
-              viewStudent: INITIAL_STUDENT || "",
-              accessCode: INITIAL_CODE || secret,
-              fileName: file.name,
-              fileDate: file.lastModified ? new Date(file.lastModified).toISOString() : "",
-              mimeType: file.type,
-              audioBase64: reader.result,
-            }),
-          });
-          const data = await res.json();
-          if (!data.ok) {
-            if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-            throw new Error(data.error || "分析失敗");
-          }
-          allRecords = data.records || [data.record, ...allRecords];
-          if (data.students && data.students.length) studentList = data.students;
-          renderAll();
-          openDetail(data.record.id);
-        } catch (err) {
-          renderTabs();
-          errBox.textContent = err.message || String(err);
-          errBox.classList.remove("hidden");
-        } finally {
-          e.target.value = "";
-        }
-      };
-      reader.readAsDataURL(file);
+      e.target.value = "";
     });
 
     renderStaticLabels();
