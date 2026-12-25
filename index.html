@@ -435,13 +435,28 @@
         .join("");
     }
 
-    async function loadInitialData() {
-      try {
-        const url = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || "無法載入資料");
+    function loadInitialData() {
+      const cbName = "__fencingCb_" + Date.now();
+      const script = document.createElement("script");
+      const timer = setTimeout(() => {
+        cleanup();
+        document.getElementById("listView").innerHTML =
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入逾時：請確認 GAS_API_URL 正確，且 Apps Script 已部署「新版本」及設為 Anyone。</p>`;
+      }, 15000);
 
+      function cleanup() {
+        clearTimeout(timer);
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[cbName] = function (data) {
+        cleanup();
+        if (!data || !data.ok) {
+          document.getElementById("listView").innerHTML =
+            `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入失敗：${esc((data && data.error) || "無法載入資料")}</p>`;
+          return;
+        }
         allRecords = data.records || [];
         studentList = data.students && data.students.length ? data.students : ["Hailey", "Hayden"];
         isScopedLock = Boolean(data.isScopedLock);
@@ -456,10 +471,16 @@
         renderStats();
         renderList();
         if (INITIAL_RECORD_ID) openDetail(INITIAL_RECORD_ID);
-      } catch (err) {
+      };
+
+      script.onerror = function () {
+        cleanup();
         document.getElementById("listView").innerHTML =
-          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入失敗：${esc(err.message)}</p>`;
-      }
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入失敗：Apps Script 網址無法讀取（請確認已部署新版本且權限為 Anyone）。</p>`;
+      };
+
+      script.src = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}&callback=${cbName}&_t=${Date.now()}`;
+      document.body.appendChild(script);
     }
 
     document.getElementById("audioInput").addEventListener("change", function (e) {
