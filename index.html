@@ -3,54 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>香港劍擊助教｜Hailey &amp; Hayden Notes</title>
+  <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body id="pageBody" class="min-h-screen bg-[#FCE7F3] px-3 py-6 text-slate-900 transition-colors duration-200">
-  <div class="mx-auto max-w-2xl">
-    <!-- 頂部標題 -->
-    <div class="mb-4 flex items-center justify-between px-1">
-      <h1 class="text-lg font-bold text-slate-800">🤺 劍擊學習 Notes</h1>
-      <button onclick="loadInitialData()" class="rounded-lg bg-white/70 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white">
-        🔄 重新整理
-      </button>
+  <div class="mx-auto max-w-4xl">
+    <!-- 頂部工具列：標題 + 中/Eng切換 + 重新整理 -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
+      <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
+      <div class="flex items-center gap-2">
+        <button
+          id="langToggleBtn"
+          onclick="toggleLanguage()"
+          class="rounded-lg border border-slate-300 bg-white/85 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white"
+        >
+          中 / Eng
+        </button>
+        <button
+          id="refreshBtn"
+          onclick="loadInitialData()"
+          class="rounded-lg bg-white/85 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white"
+        >
+          🔄 重新整理
+        </button>
+      </div>
     </div>
 
-    <!-- 檔案夾頂部 Tabs：[ Hailey ] [ Hayden ] -->
+    <!-- 檔案夾分頁 Tabs：[ Hailey ] [ Hayden ] -->
     <div id="folderTabs" class="flex items-end gap-1 pl-0"></div>
 
     <!-- 檔案夾主體 -->
     <div
       id="folderBody"
-      class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-5 shadow-sm space-y-5 transition-colors duration-200"
+      class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200"
     >
+      <!-- 上載錄音按鈕 -->
       <div class="space-y-2">
         <label
           id="uploadBtn"
           class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors"
         >
-          <span id="uploadBtnText">🎙️ 上載 Voice Memo</span>
+          <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
           <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
         </label>
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
+      <!-- 統計總覽：個人堂 / 團體課 / 實戰 -->
       <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3">
-        <h2 id="statsTitle" class="text-xs font-bold text-slate-700">📊 訓練統計</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="statsTitle" class="text-xs font-bold text-slate-700"></h2>
+          <span id="filterHint" class="text-[11px] text-slate-500"></span>
+        </div>
         <div id="statsCards" class="grid grid-cols-3 gap-2 text-center"></div>
         <div id="statsBars" class="space-y-1.5"></div>
       </section>
 
+      <!-- 視圖切換 + 搜尋欄 -->
+      <div id="toolbarSection" class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex rounded-xl bg-white/80 p-1 ring-1 ring-slate-200/80">
+          <button
+            id="viewTableBtn"
+            onclick="setViewMode('table')"
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+          >
+            📋 筆記表格
+          </button>
+          <button
+            id="viewCardsBtn"
+            onclick="setViewMode('cards')"
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+          >
+            🗂️ 詳細卡片
+          </button>
+        </div>
+
+        <div class="flex flex-1 items-center justify-end gap-2 min-w-[200px]">
+          <select
+            id="typeFilterSelect"
+            onchange="setTypeFilter(this.value)"
+            class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-700"
+          ></select>
+          <input
+            id="searchInput"
+            type="text"
+            oninput="setSearchQuery(this.value)"
+            class="w-full max-w-[200px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800"
+          />
+        </div>
+      </div>
+
+      <!-- 單筆完整資料頁 -->
       <div id="detailView" class="hidden space-y-4"></div>
+
+      <!-- 表格／卡片清單頁 -->
       <div id="listView" class="space-y-3">
         <p class="py-6 text-center text-sm text-slate-500">載入紀錄中...</p>
       </div>
     </div>
   </div>
 
+  <!-- 修改筆記彈窗 -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="editModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeEditModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <form id="editForm" onsubmit="submitEditForm(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label id="lblEditDate" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="editDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblEditStudent" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="editStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblEditType" class="mb-1 block font-semibold text-slate-700"></label>
+            <select id="editType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
+          </div>
+        </div>
+        <div>
+          <label id="lblEditYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="editYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <p id="lblYoutubeHint" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+        <div>
+          <label id="lblEditSummary" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editSummary" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblEditKeyTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editKeyTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblEditReflections" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblEditFeedback" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblEditNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="editNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblEditAiPrompt" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="editAiPrompt" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+        <div>
+          <label id="lblEditTranscript" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editTranscript" rows="4" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <p id="editError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnCancelEdit" onclick="closeEditModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+          <button type="submit" id="btnSaveEdit" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    // ⚠️ 貼上你嘅 Google Apps Script /exec 網址
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz6d6zLs181wNPmhNfN0VsLuF-fEY0mQsMfYlDvMOYBTo9bOzZ6e7HLvNkVEZImiZfw/exec";
+    // ⚠️ 請貼上你的 Google Apps Script /exec 網址
+    const GAS_API_URL = "https://script.google.com/macros/s/貼上你條真實ID/exec";
 
     const params = new URLSearchParams(window.location.search);
     const INITIAL_RECORD_ID = params.get("id") || "";
@@ -61,6 +183,163 @@
     let studentList = ["Hailey", "Hayden"];
     let currentStudent = INITIAL_STUDENT || "Hailey";
     let isScopedLock = false;
+    let currentLang = localStorage.getItem("fencing_ui_lang") || "zh";
+    let currentView = localStorage.getItem("fencing_view_mode") || "table";
+    let currentTypeFilter = "";
+    let searchQuery = "";
+
+    const I18N = {
+      zh: {
+        appTitle: "🤺 劍擊學習筆記",
+        refresh: "🔄 重新整理",
+        langBtn: "中 / Eng",
+        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」筆記`,
+        uploading: (s) => `⏳ 正在為「${s}」分析錄音（約 5-15 秒）...`,
+        addStudent: "+ 新增",
+        addStudentPrompt: "請輸入新學生姓名：",
+        loading: "正在載入紀錄...",
+        loadFailed: "載入失敗：",
+        statsTitle: (s, n) => `📊 ${s} 訓練統計（共 ${n} 堂）`,
+        filterHintAll: "點擊上方分類卡片即可篩選課堂類型",
+        filterHintActive: (t) => `目前篩選：${t}（再次點擊顯示全部）`,
+        sessionPrivate: "個人課",
+        sessionGroup: "團體課",
+        sessionSparring: "實戰",
+        allTypes: "全部類型",
+        skillDistribution: "六大技術練習分佈",
+        timesUnit: "次",
+        viewTable: "📋 筆記表格",
+        viewCards: "🗂️ 詳細卡片",
+        searchPlaceholder: "搜尋關鍵字或日期...",
+        colDate: "日期",
+        colType: "類型",
+        colNotes: "內容重點（含折疊全文）",
+        colReflection: "學生反思",
+        colActions: "操作",
+        expandTranscript: "展開完整錄音原文",
+        noTranscript: "尚無逐字稿",
+        noReflection: "錄音未提及明確反思，以下為綜合重點：",
+        aiGuidePrefix: "助教引導：",
+        btnVideo: "🎬 片",
+        btnNoVideoTitle: "尚未連結 YouTube 影片，可按「修改」貼上連結",
+        btnDetails: "詳情",
+        btnEdit: "修改",
+        btnDelete: "刪除",
+        backToList: (s) => `← 返回 ${s} 筆記列表`,
+        whyToLearn: "💡 學習目的：",
+        keyTakeaways: "📝 學習重點",
+        studentReflections: "🪞 學生自我反思",
+        coachFeedback: "🗣️ 教練指導建議",
+        nextFocus: "⏭️ 下次練習焦點：",
+        sparringTitle: (o) => `⚔️ 實戰分析：${o}`,
+        scoreLabel: "比數：",
+        whatWorked: "有效戰術與得分點：",
+        whyLost: (c) => `失分原因（${c}）：`,
+        nextBoutStrategy: "下次對戰策略：",
+        aiPromptTitle: "🎯 助教反思引導",
+        viewTranscript: "查看修正後完整語音逐字稿",
+        downloadJson: "⬇️ 下載 JSON",
+        driveFile: "📁 Google Drive 檔案",
+        rawJson: "展開 Raw JSON",
+        emptyList: (s) => `「${s}」尚無符合條件的筆記。`,
+        askSecretPrompt: "請輸入管理密碼（即 APP_API_SECRET）：",
+        askDeletePass: (id) => `確定要刪除筆記 ${id} 嗎？此操作無法復原。\n請輸入刪除密碼：`,
+        deleteSuccess: "已成功刪除筆記。",
+        noVideoPrompt: "此筆記尚未加入影片連結。是否現在開啟「修改」以貼上 YouTube 連結？",
+        editTitle: "✏️ 修改筆記與影片連結",
+        lblDate: "日期",
+        lblStudent: "學生姓名",
+        lblType: "課堂類型",
+        lblYoutube: "🎬 YouTube 影片連結",
+        youtubeHint: "提示：若設為 YouTube Private（私人），請確保學生裝置已登入獲授權的 YouTube 帳號；若設為 Unlisted（不公開）則任何裝置皆可直接觀看。",
+        lblSummary: "課堂摘要",
+        lblKeyTakeaways: "內容重點（每行一項）",
+        lblReflections: "學生反思摘錄（每行一項）",
+        lblFeedback: "教練指導建議（每行一項）",
+        lblNextFocus: "下次練習焦點",
+        lblAiPrompt: "助教反思引導",
+        lblTranscript: "語音逐字稿全文",
+        cancel: "取消",
+        save: "儲存修改",
+        saving: "儲存中...",
+        newSkillBadge: " ★新技術",
+      },
+      en: {
+        appTitle: "🤺 Fencing Learning Notes",
+        refresh: "🔄 Refresh",
+        langBtn: "中 / Eng",
+        uploadBtn: (s) => `🎙️ Upload Voice Memo to ${s}`,
+        uploading: (s) => `⏳ Analyzing audio for ${s} (5-15s)...`,
+        addStudent: "+ Add",
+        addStudentPrompt: "Enter new student name:",
+        loading: "Loading records...",
+        loadFailed: "Load failed: ",
+        statsTitle: (s, n) => `📊 ${s} Training Stats (${n} Sessions)`,
+        filterHintAll: "Tap a category card above to filter",
+        filterHintActive: (t) => `Filtered: ${t} (Tap again to clear)`,
+        sessionPrivate: "Private",
+        sessionGroup: "Group",
+        sessionSparring: "Sparring",
+        allTypes: "All Types",
+        skillDistribution: "6-Category Skill Breakdown",
+        timesUnit: "x",
+        viewTable: "📋 Notes Table",
+        viewCards: "🗂️ Detail Cards",
+        searchPlaceholder: "Search keyword or date...",
+        colDate: "Date",
+        colType: "Type",
+        colNotes: "Key Notes & Transcript",
+        colReflection: "Student Reflection",
+        colActions: "Actions",
+        expandTranscript: "Expand Full Transcript",
+        noTranscript: "No transcript available",
+        noReflection: "No explicit self-reflection in audio; key takeaways:",
+        aiGuidePrefix: "Coach Prompt: ",
+        btnVideo: "🎬 Video",
+        btnNoVideoTitle: "No YouTube link yet. Click Edit to add.",
+        btnDetails: "Details",
+        btnEdit: "Edit",
+        btnDelete: "Delete",
+        backToList: (s) => `← Back to ${s}'s Notes`,
+        whyToLearn: "💡 Purpose: ",
+        keyTakeaways: "📝 Key Takeaways",
+        studentReflections: "🪞 Student Self-Reflections",
+        coachFeedback: "🗣️ Coach Feedback",
+        nextFocus: "⏭️ Next Focus: ",
+        sparringTitle: (o) => `⚔️ Bout Analysis: ${o}`,
+        scoreLabel: "Score: ",
+        whatWorked: "What Worked:",
+        whyLost: (c) => `Why Lost (${c}): `,
+        nextBoutStrategy: "Next Bout Strategy: ",
+        aiPromptTitle: "🎯 Reflection Prompt",
+        viewTranscript: "View Full Transcript",
+        downloadJson: "⬇️ Download JSON",
+        driveFile: "📁 Google Drive File",
+        rawJson: "Show Raw JSON",
+        emptyList: (s) => `No matching notes found for ${s}.`,
+        askSecretPrompt: "Enter admin passcode (APP_API_SECRET):",
+        askDeletePass: (id) => `Delete note ${id}? This cannot be undone.\nEnter passcode to confirm:`,
+        deleteSuccess: "Note deleted.",
+        noVideoPrompt: "No YouTube link attached yet. Open Edit to add one now?",
+        editTitle: "✏️ Edit Note & Video Link",
+        lblDate: "Date",
+        lblStudent: "Student",
+        lblType: "Session Type",
+        lblYoutube: "🎬 YouTube Video URL",
+        youtubeHint: "Note: Private YouTube videos require the viewer's device to be signed into an authorized YouTube account. Unlisted links work directly on any device.",
+        lblSummary: "Summary",
+        lblKeyTakeaways: "Key Takeaways (one per line)",
+        lblReflections: "Student Reflections (one per line)",
+        lblFeedback: "Coach Feedback (one per line)",
+        lblNextFocus: "Next Focus",
+        lblAiPrompt: "Coach Reflection Prompt",
+        lblTranscript: "Full Transcript",
+        cancel: "Cancel",
+        save: "Save Changes",
+        saving: "Saving...",
+        newSkillBadge: " ★New",
+      },
+    };
 
     const STUDENT_THEMES = {
       Hailey: {
@@ -75,10 +354,13 @@
           "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
         detailBtnClass: "rounded-lg bg-pink-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-pink-800",
         statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3",
-        cardClass: "rounded-xl border border-pink-200 bg-white/90 p-4 space-y-2.5 hover:border-pink-300",
-        subCardClass: "rounded-xl bg-white/80 p-3.5 ring-1 ring-pink-200",
+        cardClass: "rounded-xl border border-pink-200 bg-white/95 p-4 space-y-2.5 hover:border-pink-300",
+        subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-pink-200",
         barFillClass: "h-full rounded-full bg-pink-600",
         badgeCountClass: "ml-1 rounded-full bg-pink-100 px-1.5 py-0.5 text-[11px] font-medium text-pink-800",
+        tableHeaderClass: "bg-pink-100/80 text-pink-950",
+        tableBorderClass: "border-pink-200",
+        activeViewBtnClass: "rounded-lg bg-pink-700 px-3 py-1.5 text-xs font-semibold text-white",
       },
       Hayden: {
         bodyClass: "min-h-screen bg-[#D8F3EE] px-3 py-6 text-slate-900 transition-colors duration-200",
@@ -92,10 +374,13 @@
           "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
         detailBtnClass: "rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800",
         statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-3",
-        cardClass: "rounded-xl border border-teal-200 bg-white/90 p-4 space-y-2.5 hover:border-teal-300",
-        subCardClass: "rounded-xl bg-white/80 p-3.5 ring-1 ring-teal-200",
+        cardClass: "rounded-xl border border-teal-200 bg-white/95 p-4 space-y-2.5 hover:border-teal-300",
+        subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-teal-200",
         barFillClass: "h-full rounded-full bg-teal-600",
         badgeCountClass: "ml-1 rounded-full bg-teal-100 px-1.5 py-0.5 text-[11px] font-medium text-teal-800",
+        tableHeaderClass: "bg-teal-100/80 text-teal-950",
+        tableBorderClass: "border-teal-200",
+        activeViewBtnClass: "rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white",
       },
       _default: {
         bodyClass: "min-h-screen bg-slate-100 px-3 py-6 text-slate-900 transition-colors duration-200",
@@ -113,18 +398,29 @@
         subCardClass: "rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200",
         barFillClass: "h-full rounded-full bg-slate-800",
         badgeCountClass: "ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600",
+        tableHeaderClass: "bg-slate-100 text-slate-800",
+        tableBorderClass: "border-slate-200",
+        activeViewBtnClass: "rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white",
       },
     };
+
+    function t() {
+      return I18N[currentLang] || I18N.zh;
+    }
 
     function getTheme(name) {
       return STUDENT_THEMES[name] || STUDENT_THEMES._default;
     }
 
-    const SESSION_BADGE = {
-      group: { label: "團體課", cls: "bg-sky-100 text-sky-800" },
-      private: { label: "個人課", cls: "bg-purple-100 text-purple-800" },
-      sparring: { label: "實戰堂", cls: "bg-amber-100 text-amber-800" },
-    };
+    function getSessionBadge(type) {
+      const tr = t();
+      const map = {
+        private: { label: tr.sessionPrivate, cls: "bg-purple-100 text-purple-800" },
+        group: { label: tr.sessionGroup, cls: "bg-sky-100 text-sky-800" },
+        sparring: { label: tr.sessionSparring, cls: "bg-amber-100 text-amber-800" },
+      };
+      return map[type] || map.group;
+    }
 
     function esc(str) {
       return String(str ?? "")
@@ -134,6 +430,44 @@
         .replace(/"/g, "&quot;");
     }
 
+    function isSafeHttpUrl(url) {
+      return /^https?:\/\/.+/i.test(String(url || "").trim());
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      localStorage.setItem("fencing_ui_lang", currentLang);
+      renderAll();
+    }
+
+    function setViewMode(mode) {
+      currentView = mode;
+      localStorage.setItem("fencing_view_mode", mode);
+      closeDetail();
+      renderToolbar();
+      renderList();
+    }
+
+    function setTypeFilter(type) {
+      currentTypeFilter = currentTypeFilter === type ? "" : type;
+      renderToolbar();
+      renderStats();
+      renderList();
+    }
+
+    function setSearchQuery(q) {
+      searchQuery = q.trim().toLowerCase();
+      renderList();
+    }
+
+    function renderStaticLabels() {
+      const tr = t();
+      document.getElementById("appTitle").textContent = tr.appTitle;
+      document.getElementById("refreshBtn").textContent = tr.refresh;
+      document.getElementById("langToggleBtn").textContent = currentLang === "zh" ? "Eng" : "中文";
+      document.getElementById("searchInput").placeholder = tr.searchPlaceholder;
+    }
+
     function applyTheme() {
       const theme = getTheme(currentStudent);
       const activeIdx = studentList.indexOf(currentStudent);
@@ -141,16 +475,13 @@
 
       document.getElementById("pageBody").className = theme.bodyClass;
       document.getElementById("folderBody").className =
-        `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-5 shadow-sm space-y-5 transition-colors duration-200`;
+        `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200`;
       document.getElementById("uploadBtn").className = theme.uploadBtnClass;
-
-      const statsEl = document.getElementById("statsSection");
-      const wasHidden = statsEl.classList.contains("hidden");
-      statsEl.className = `${wasHidden ? "hidden " : ""}${theme.statsSectionClass}`;
     }
 
     function renderTabs() {
       applyTheme();
+      const tr = t();
       const tabsEl = document.getElementById("folderTabs");
 
       const tabButtons = studentList
@@ -175,31 +506,70 @@
 
       const addBtn = isScopedLock
         ? ""
-        : `<button onclick="promptAddStudent()" title="新增小朋友" class="mb-1 ml-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white/60">+ 新增</button>`;
+        : `<button onclick="promptAddStudent()" class="mb-1 ml-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white/60">${esc(tr.addStudent)}</button>`;
 
       tabsEl.innerHTML = tabButtons + addBtn;
-      document.getElementById("uploadBtnText").textContent =
-        `🎙️ 上載 Voice Memo 到「${currentStudent}」嘅 Notes`;
+      document.getElementById("uploadBtnText").textContent = tr.uploadBtn(currentStudent);
+    }
+
+    function renderToolbar() {
+      const tr = t();
+      const theme = getTheme(currentStudent);
+      const tBtn = document.getElementById("viewTableBtn");
+      const cBtn = document.getElementById("viewCardsBtn");
+
+      tBtn.textContent = tr.viewTable;
+      cBtn.textContent = tr.viewCards;
+
+      const inactiveCls = "rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900";
+      tBtn.className = currentView === "table" ? theme.activeViewBtnClass : inactiveCls;
+      cBtn.className = currentView === "cards" ? theme.activeViewBtnClass : inactiveCls;
+
+      const sel = document.getElementById("typeFilterSelect");
+      sel.innerHTML = `
+        <option value="">${esc(tr.allTypes)}</option>
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
+      `;
+      sel.value = currentTypeFilter;
     }
 
     function switchTab(name) {
       currentStudent = name;
+      currentTypeFilter = "";
       closeDetail();
-      renderTabs();
-      renderStats();
-      renderList();
+      renderAll();
     }
 
     function promptAddStudent() {
-      const name = prompt("請輸入新小朋友名字：");
+      const name = prompt(t().addStudentPrompt);
       if (!name || !name.trim()) return;
       const clean = name.trim();
       if (studentList.indexOf(clean) === -1) studentList.push(clean);
       switchTab(clean);
     }
 
-    function getDisplayedRecords() {
+    function getStudentRecords() {
       return allRecords.filter((r) => (r.student || "未分類") === currentStudent);
+    }
+
+    function getDisplayedRecords() {
+      return getStudentRecords().filter((r) => {
+        if (currentTypeFilter && r.session_type !== currentTypeFilter) return false;
+        if (!searchQuery) return true;
+        const blob = [
+          r.date,
+          r.summary,
+          r.raw_transcript,
+          (r.key_takeaways || []).join(" "),
+          (r.student_reflections || []).join(" "),
+          r.ai_reflection_prompt,
+        ]
+          .join(" ")
+          .toLowerCase();
+        return blob.includes(searchQuery);
+      });
     }
 
     function computeStatsClient(records) {
@@ -208,7 +578,6 @@
       const catCount = {};
       cats.forEach((c) => (catCount[c] = 0));
       let totalSkills = 0;
-      let whiteLightSessions = 0;
 
       records.forEach((r) => {
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
@@ -216,19 +585,11 @@
           totalSkills += 1;
           if (catCount[s.category] !== undefined) catCount[s.category] += 1;
         });
-        const text = [
-          r.raw_transcript,
-          r.summary,
-          (r.sparring_details && r.sparring_details.why_lost && r.sparring_details.why_lost.detail) || "",
-          (r.key_takeaways || []).join(" "),
-        ].join(" ");
-        if (/白燈/.test(text)) whiteLightSessions += 1;
       });
 
       return {
         totalSessions: records.length,
         sessionCounts,
-        whiteLightSessions,
         skillCategoryStats: cats
           .map((c) => ({
             category: c,
@@ -240,8 +601,9 @@
     }
 
     function renderStats() {
+      const tr = t();
       const theme = getTheme(currentStudent);
-      const list = getDisplayedRecords();
+      const list = getStudentRecords();
       const stats = computeStatsClient(list);
       const sec = document.getElementById("statsSection");
 
@@ -250,22 +612,31 @@
         return;
       }
       sec.className = theme.statsSectionClass;
-      document.getElementById("statsTitle").textContent = `📊 ${currentStudent} 嘅訓練統計`;
+      document.getElementById("statsTitle").textContent = tr.statsTitle(currentStudent, stats.totalSessions);
 
-      document.getElementById("statsCards").innerHTML = `
-        <div class="rounded-lg bg-white/90 p-2.5 ring-1 ring-slate-200/70">
-          <div class="text-base font-bold">${stats.totalSessions}</div>
-          <div class="text-[11px] text-slate-500">總紀錄堂數</div>
-        </div>
-        <div class="rounded-lg bg-amber-50/90 p-2.5 ring-1 ring-amber-200">
-          <div class="text-base font-bold text-amber-800">${stats.sessionCounts.sparring}</div>
-          <div class="text-[11px] text-amber-700">實戰堂</div>
-        </div>
-        <div class="rounded-lg bg-rose-50/90 p-2.5 ring-1 ring-rose-200">
-          <div class="text-base font-bold text-rose-800">${stats.whiteLightSessions}</div>
-          <div class="text-[11px] text-rose-700">提及白燈堂數</div>
-        </div>
-      `;
+      const activeTypeLabel = currentTypeFilter ? getSessionBadge(currentTypeFilter).label : "";
+      document.getElementById("filterHint").textContent = activeTypeLabel
+        ? tr.filterHintActive(activeTypeLabel)
+        : tr.filterHintAll;
+
+      const cardSpec = [
+        { key: "private", label: tr.sessionPrivate, count: stats.sessionCounts.private, activeRing: "ring-2 ring-purple-500 bg-purple-50", base: "bg-white/90 ring-1 ring-purple-200 hover:bg-purple-50/70", numCls: "text-purple-800" },
+        { key: "group", label: tr.sessionGroup, count: stats.sessionCounts.group, activeRing: "ring-2 ring-sky-500 bg-sky-50", base: "bg-white/90 ring-1 ring-sky-200 hover:bg-sky-50/70", numCls: "text-sky-800" },
+        { key: "sparring", label: tr.sessionSparring, count: stats.sessionCounts.sparring, activeRing: "ring-2 ring-amber-500 bg-amber-50", base: "bg-white/90 ring-1 ring-amber-200 hover:bg-amber-50/70", numCls: "text-amber-800" },
+      ];
+
+      document.getElementById("statsCards").innerHTML = cardSpec
+        .map(
+          (c) => `
+          <button
+            onclick="setTypeFilter('${c.key}')"
+            class="rounded-xl p-2.5 text-center transition ${currentTypeFilter === c.key ? c.activeRing : c.base}"
+          >
+            <div class="text-lg font-bold ${c.numCls}">${c.count}</div>
+            <div class="text-xs font-medium text-slate-600">${esc(c.label)}</div>
+          </button>`
+        )
+        .join("");
 
       const barsHtml = stats.skillCategoryStats
         .filter((s) => s.count > 0)
@@ -276,13 +647,250 @@
             <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/80">
               <div class="${theme.barFillClass}" style="width:${s.percentage}%"></div>
             </div>
-            <span class="w-16 text-right text-slate-600">${s.count} 次 (${s.percentage}%)</span>
+            <span class="w-14 text-right text-slate-600">${s.count} ${esc(tr.timesUnit)} (${s.percentage}%)</span>
           </div>`
         )
         .join("");
 
       document.getElementById("statsBars").innerHTML =
-        `<div class="text-[11px] font-semibold text-slate-600">六大技術練習分佈</div>` + barsHtml;
+        `<div class="text-[11px] font-semibold text-slate-600">${esc(tr.skillDistribution)}</div>` + barsHtml;
+    }
+
+    function videoButtonHtml(rec) {
+      const tr = t();
+      if (isSafeHttpUrl(rec.youtube_url)) {
+        return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
+      }
+      return `<button onclick="handleMissingVideo('${esc(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
+    }
+
+    function handleMissingVideo(id) {
+      if (confirm(t().noVideoPrompt)) {
+        openEditModal(id);
+      }
+    }
+
+    function renderTable(list) {
+      const tr = t();
+      const theme = getTheme(currentStudent);
+      const rowsHtml = list
+        .map((rec) => {
+          const badge = getSessionBadge(rec.session_type);
+          const takeaways = (rec.key_takeaways || []).length > 0 ? rec.key_takeaways : [rec.summary];
+          const reflections = rec.student_reflections || [];
+          const hasReflections = reflections.length > 0;
+          const reflectionItems = hasReflections ? reflections : takeaways;
+
+          return `
+            <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
+              <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-slate-700">${esc(rec.date)}</td>
+              <td class="whitespace-nowrap px-3 py-3">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
+              </td>
+              <td class="min-w-[240px] px-3 py-3 text-xs text-slate-800 space-y-2">
+                <ul class="list-disc space-y-1 pl-4">
+                  ${takeaways.map((item) => `<li>${esc(item)}</li>`).join("")}
+                </ul>
+                <details class="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+                  <summary class="cursor-pointer text-[11px] font-medium text-slate-600">${esc(tr.expandTranscript)}</summary>
+                  <p class="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">${esc(rec.raw_transcript || tr.noTranscript)}</p>
+                </details>
+              </td>
+              <td class="min-w-[210px] px-3 py-3 text-xs text-slate-800 space-y-1.5">
+                ${!hasReflections ? `<div class="text-[11px] italic text-slate-400">${esc(tr.noReflection)}</div>` : ""}
+                <ul class="list-disc space-y-1 pl-4">
+                  ${reflectionItems.map((item) => `<li>${esc(item)}</li>`).join("")}
+                </ul>
+                ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
+              </td>
+              <td class="whitespace-nowrap px-3 py-3">
+                <div class="flex flex-col gap-1.5">
+                  ${videoButtonHtml(rec)}
+                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                </div>
+              </td>
+            </tr>`;
+        })
+        .join("");
+
+      return `
+        <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm">
+          <table class="w-full min-w-[740px] border-collapse text-left">
+            <thead>
+              <tr class="${theme.tableHeaderClass} text-xs font-bold">
+                <th class="px-3 py-2.5">${esc(tr.colDate)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colType)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colNotes)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colReflection)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colActions)}</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderCards(list) {
+      const tr = t();
+      const theme = getTheme(currentStudent);
+      return list
+        .map((rec) => {
+          const badge = getSessionBadge(rec.session_type);
+          const reflections = rec.student_reflections || [];
+          return `
+            <article class="${theme.cardClass}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
+                  <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${videoButtonHtml(rec)}
+                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
+                </div>
+              </div>
+              <p class="text-sm font-medium leading-relaxed text-slate-800">${esc(rec.summary)}</p>
+              ${reflections.length > 0 ? `<div class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"><span class="font-semibold">${esc(tr.studentReflections)}：</span>${esc(reflections.join("；"))}</div>` : ""}
+              <div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950">
+                <span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}
+              </div>
+            </article>`;
+        })
+        .join("");
+    }
+
+    function renderList() {
+      const tr = t();
+      const list = getDisplayedRecords();
+      const lv = document.getElementById("listView");
+      if (list.length === 0) {
+        lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyList(currentStudent))}</p>`;
+        return;
+      }
+      lv.innerHTML = currentView === "table" ? renderTable(list) : renderCards(list);
+    }
+
+    function openDetail(id) {
+      const rec = allRecords.find((r) => r.id === id);
+      if (!rec) return;
+      if (rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) {
+        currentStudent = rec.student;
+        renderTabs();
+        renderToolbar();
+        renderStats();
+      }
+
+      const tr = t();
+      const theme = getTheme(currentStudent);
+      const badge = getSessionBadge(rec.session_type);
+      const clean = Object.assign({}, rec);
+      delete clean._driveUrl;
+
+      const skillsHtml = (rec.skills_detected || [])
+        .map(
+          (s) => `<span class="rounded-lg px-2.5 py-1 text-xs ${
+            s.is_new_skill
+              ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300"
+              : "bg-white/90 text-slate-700 ring-1 ring-slate-200"
+          }">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
+        )
+        .join("");
+
+      const sparringHtml =
+        rec.session_type === "sparring" && rec.sparring_details && rec.sparring_details.opponent_name
+          ? `<div class="${theme.subCardClass} text-sm space-y-2">
+              <div class="font-bold text-slate-900">${esc(tr.sparringTitle(rec.sparring_details.opponent_name))}</div>
+              <p class="text-slate-700"><span class="font-medium">${esc(tr.scoreLabel)}</span>${esc(rec.sparring_details.score)}</p>
+              ${
+                (rec.sparring_details.what_worked || []).length > 0
+                  ? `<div><span class="font-medium text-emerald-700">${esc(tr.whatWorked)}</span>
+                     <ul class="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                       ${rec.sparring_details.what_worked.map((w) => `<li>${esc(w)}</li>`).join("")}
+                     </ul></div>`
+                  : ""
+              }
+              <p class="text-slate-700"><span class="font-medium text-rose-700">${esc(tr.whyLost(rec.sparring_details.why_lost.category || "-"))}</span>${esc(rec.sparring_details.why_lost.detail)}</p>
+              <p class="text-slate-700"><span class="font-medium text-indigo-700">${esc(tr.nextBoutStrategy)}</span>${esc(rec.sparring_details.next_bout_strategy)}</p>
+            </div>`
+          : "";
+
+      document.getElementById("toolbarSection").classList.add("hidden");
+      document.getElementById("listView").classList.add("hidden");
+      const dv = document.getElementById("detailView");
+      dv.classList.remove("hidden");
+      dv.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
+          <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
+          <div class="flex items-center gap-1.5">
+            ${videoButtonHtml(rec)}
+            <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+            <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
+            <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
+            <span class="text-xs text-slate-400">${esc(rec.id)}</span>
+          </div>
+          <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
+          <div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70">
+            <span class="font-semibold">${esc(tr.whyToLearn)}</span>${esc(rec.why_to_learn)}
+          </div>
+          <div class="flex flex-wrap gap-1.5">${skillsHtml}</div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="${theme.subCardClass}">
+              <div class="text-xs font-semibold text-slate-600">${esc(tr.keyTakeaways)}</div>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">
+                ${(rec.key_takeaways || []).map((k) => `<li>${esc(k)}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="${theme.subCardClass}">
+              <div class="text-xs font-semibold text-slate-600">${esc(tr.studentReflections)}</div>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">
+                ${((rec.student_reflections && rec.student_reflections.length ? rec.student_reflections : ["-"])).map((r) => `<li>${esc(r)}</li>`).join("")}
+              </ul>
+            </div>
+          </div>
+          <div class="${theme.subCardClass}">
+            <div class="text-xs font-semibold text-slate-600">${esc(tr.coachFeedback)}</div>
+            <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">
+              ${(rec.coach_feedback || []).map((c) => `<li>${esc(c)}</li>`).join("")}
+            </ul>
+          </div>
+          <div class="rounded-xl bg-emerald-50/90 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200/70">
+            <span class="font-semibold">${esc(tr.nextFocus)}</span>${esc(rec.next_focus)}
+          </div>
+          ${sparringHtml}
+          <div class="rounded-xl bg-indigo-50/90 p-4 text-sm text-indigo-950 ring-1 ring-indigo-200/70">
+            <div class="font-semibold">${esc(tr.aiPromptTitle)}</div>
+            <p class="mt-1 leading-relaxed">${esc(rec.ai_reflection_prompt)}</p>
+          </div>
+          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-sm">
+            <summary class="cursor-pointer font-medium text-slate-700">${esc(tr.viewTranscript)}</summary>
+            <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript)}</p>
+          </details>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="downloadJson('${esc(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.downloadJson)}</button>
+            ${rec._driveUrl ? `<a href="${esc(rec._driveUrl)}" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-white">${esc(tr.driveFile)}</a>` : ""}
+          </div>
+          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-xs">
+            <summary class="cursor-pointer font-medium text-slate-700">${esc(tr.rawJson)}</summary>
+            <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-emerald-300">${esc(JSON.stringify(clean, null, 2))}</pre>
+          </details>
+        </div>
+      `;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function closeDetail() {
+      document.getElementById("detailView").classList.add("hidden");
+      document.getElementById("toolbarSection").classList.remove("hidden");
+      document.getElementById("listView").classList.remove("hidden");
     }
 
     function downloadJson(id) {
@@ -299,164 +907,187 @@
       URL.revokeObjectURL(url);
     }
 
-    function openDetail(id) {
+    function openEditModal(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
-      if (rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) {
-        currentStudent = rec.student;
-        renderTabs();
-        renderStats();
-      }
+      const tr = t();
 
-      const theme = getTheme(currentStudent);
-      const badge = SESSION_BADGE[rec.session_type] || SESSION_BADGE.group;
-      const clean = Object.assign({}, rec);
-      delete clean._driveUrl;
+      document.getElementById("editModalTitle").textContent = tr.editTitle;
+      document.getElementById("lblEditDate").textContent = tr.lblDate;
+      document.getElementById("lblEditStudent").textContent = tr.lblStudent;
+      document.getElementById("lblEditType").textContent = tr.lblType;
+      document.getElementById("lblEditYoutube").textContent = tr.lblYoutube;
+      document.getElementById("lblYoutubeHint").textContent = tr.youtubeHint;
+      document.getElementById("lblEditSummary").textContent = tr.lblSummary;
+      document.getElementById("lblEditKeyTakeaways").textContent = tr.lblKeyTakeaways;
+      document.getElementById("lblEditReflections").textContent = tr.lblReflections;
+      document.getElementById("lblEditFeedback").textContent = tr.lblFeedback;
+      document.getElementById("lblEditNextFocus").textContent = tr.lblNextFocus;
+      document.getElementById("lblEditAiPrompt").textContent = tr.lblAiPrompt;
+      document.getElementById("lblEditTranscript").textContent = tr.lblTranscript;
+      document.getElementById("btnCancelEdit").textContent = tr.cancel;
+      document.getElementById("btnSaveEdit").textContent = tr.save;
 
-      const skillsHtml = (rec.skills_detected || [])
-        .map(
-          (s) => `<span class="rounded-lg px-2.5 py-1 text-xs ${
-            s.is_new_skill
-              ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300"
-              : "bg-white/90 text-slate-700 ring-1 ring-slate-200"
-          }">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? " ★新技術" : ""}</span>`
-        )
-        .join("");
-
-      const sparringHtml =
-        rec.session_type === "sparring" && rec.sparring_details && rec.sparring_details.opponent_name
-          ? `<div class="${theme.subCardClass} text-sm space-y-2">
-              <div class="font-bold text-slate-900">⚔️ 實戰拆解：${esc(rec.sparring_details.opponent_name)}</div>
-              <p class="text-slate-700"><span class="font-medium">比數：</span>${esc(rec.sparring_details.score)}</p>
-              ${
-                (rec.sparring_details.what_worked || []).length > 0
-                  ? `<div><span class="font-medium text-emerald-700">有效打法：</span>
-                     <ul class="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
-                       ${rec.sparring_details.what_worked.map((w) => `<li>${esc(w)}</li>`).join("")}
-                     </ul></div>`
-                  : ""
-              }
-              <p class="text-slate-700"><span class="font-medium text-rose-700">失分原因（${esc(rec.sparring_details.why_lost.category)}）：</span>${esc(rec.sparring_details.why_lost.detail)}</p>
-              <p class="text-slate-700"><span class="font-medium text-indigo-700">下次破局建議：</span>${esc(rec.sparring_details.next_bout_strategy)}</p>
-            </div>`
-          : "";
-
-      document.getElementById("listView").classList.add("hidden");
-      const dv = document.getElementById("detailView");
-      dv.classList.remove("hidden");
-      dv.innerHTML = `
-        <div class="flex items-center justify-between border-b border-slate-200/70 pb-3">
-          <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">← 返回 ${esc(currentStudent)} 嘅 Notes</button>
-          <span class="text-xs text-slate-500">${esc(rec.id)}</span>
-        </div>
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}">${badge.label}</span>
-            <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
-          </div>
-          <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
-          <div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70">
-            <span class="font-semibold">💡 點解要學：</span>${esc(rec.why_to_learn)}
-          </div>
-          <div class="flex flex-wrap gap-1.5">${skillsHtml}</div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="${theme.subCardClass}">
-              <div class="text-xs font-semibold text-slate-600">📝 自己領悟重點</div>
-              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">
-                ${(rec.key_takeaways || []).map((k) => `<li>${esc(k)}</li>`).join("")}
-              </ul>
-            </div>
-            <div class="${theme.subCardClass}">
-              <div class="text-xs font-semibold text-slate-600">🗣️ 教練提點</div>
-              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">
-                ${(rec.coach_feedback || []).map((c) => `<li>${esc(c)}</li>`).join("")}
-              </ul>
-            </div>
-          </div>
-          <div class="rounded-xl bg-emerald-50/90 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200/70">
-            <span class="font-semibold">⏭️ 下次練習焦點：</span>${esc(rec.next_focus)}
-          </div>
-          ${sparringHtml}
-          <div class="rounded-xl bg-indigo-50/90 p-4 text-sm text-indigo-950 ring-1 ring-indigo-200/70">
-            <div class="font-semibold">🎯 助教反思小實驗</div>
-            <p class="mt-1 leading-relaxed">${esc(rec.ai_reflection_prompt)}</p>
-          </div>
-          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-sm">
-            <summary class="cursor-pointer font-medium text-slate-700">查看修正後完整廣東話逐字稿</summary>
-            <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript)}</p>
-          </details>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="downloadJson('${esc(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">⬇️ 下載 JSON</button>
-            ${rec._driveUrl ? `<a href="${esc(rec._driveUrl)}" target="_blank" class="rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-white">📁 Google Drive 檔</a>` : ""}
-          </div>
-          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-xs">
-            <summary class="cursor-pointer font-medium text-slate-700">展開 Raw JSON</summary>
-            <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-emerald-300">${esc(JSON.stringify(clean, null, 2))}</pre>
-          </details>
-        </div>
+      document.getElementById("editType").innerHTML = `
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
       `;
-      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      document.getElementById("editId").value = rec.id;
+      document.getElementById("editDate").value = rec.date || "";
+      document.getElementById("editStudent").value = rec.student || currentStudent;
+      document.getElementById("editType").value = rec.session_type || "group";
+      document.getElementById("editYoutube").value = rec.youtube_url || "";
+      document.getElementById("editSummary").value = rec.summary || "";
+      document.getElementById("editKeyTakeaways").value = (rec.key_takeaways || []).join("\n");
+      document.getElementById("editReflections").value = (rec.student_reflections || []).join("\n");
+      document.getElementById("editFeedback").value = (rec.coach_feedback || []).join("\n");
+      document.getElementById("editNextFocus").value = rec.next_focus || "";
+      document.getElementById("editAiPrompt").value = rec.ai_reflection_prompt || "";
+      document.getElementById("editTranscript").value = rec.raw_transcript || "";
+      document.getElementById("editError").classList.add("hidden");
+
+      const modal = document.getElementById("editModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
     }
 
-    function closeDetail() {
-      document.getElementById("detailView").classList.add("hidden");
-      document.getElementById("listView").classList.remove("hidden");
+    function closeEditModal() {
+      const modal = document.getElementById("editModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
     }
 
-    function renderList() {
-      const theme = getTheme(currentStudent);
-      const list = getDisplayedRecords();
-      const lv = document.getElementById("listView");
-      if (list.length === 0) {
-        lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">「${esc(currentStudent)}」暫未有 Notes，上載第一段錄音或從 ${esc(currentStudent)} 部 iPhone 分享過嚟啦！</p>`;
-        return;
-      }
-      lv.innerHTML = list
-        .map((rec) => {
-          const badge = SESSION_BADGE[rec.session_type] || SESSION_BADGE.group;
-          return `
-            <article class="${theme.cardClass}">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${badge.label}</span>
-                  <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
-                </div>
-                <div class="flex gap-2">
-                  <button onclick="downloadJson('${esc(rec.id)}')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700">下載 .json</button>
-                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">查看詳情 →</button>
-                </div>
-              </div>
-              <p class="text-sm leading-relaxed text-slate-800">${esc(rec.summary)}</p>
-              <div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950">
-                <span class="font-semibold">🎯 反思小實驗：</span>${esc(rec.ai_reflection_prompt)}
-              </div>
-            </article>`;
-        })
-        .join("");
+    function linesToArray(text) {
+      return String(text || "")
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
     }
 
-    function loadInitialData() {
-      const cbName = "__fencingCb_" + Date.now();
-      const script = document.createElement("script");
-      const timer = setTimeout(() => {
-        cleanup();
-        document.getElementById("listView").innerHTML =
-          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入逾時：請確認 GAS_API_URL 正確，且 Apps Script 已部署「新版本」及設為 Anyone。</p>`;
-      }, 15000);
-
-      function cleanup() {
-        clearTimeout(timer);
-        delete window[cbName];
-        if (script.parentNode) script.parentNode.removeChild(script);
+    async function submitEditForm(e) {
+      e.preventDefault();
+      const tr = t();
+      let secret = localStorage.getItem("fencing_api_secret") || "";
+      if (!secret) {
+        secret = prompt(tr.askSecretPrompt) || "";
+        if (!secret) return;
+        localStorage.setItem("fencing_api_secret", secret);
       }
 
-      window[cbName] = function (data) {
-        cleanup();
-        if (!data || !data.ok) {
-          document.getElementById("listView").innerHTML =
-            `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入失敗：${esc((data && data.error) || "無法載入資料")}</p>`;
-          return;
+      const saveBtn = document.getElementById("btnSaveEdit");
+      const errEl = document.getElementById("editError");
+      errEl.classList.add("hidden");
+      saveBtn.disabled = true;
+      saveBtn.textContent = tr.saving;
+
+      const id = document.getElementById("editId").value;
+      const updates = {
+        date: document.getElementById("editDate").value,
+        student: document.getElementById("editStudent").value.trim(),
+        session_type: document.getElementById("editType").value,
+        youtube_url: document.getElementById("editYoutube").value.trim(),
+        summary: document.getElementById("editSummary").value.trim(),
+        key_takeaways: linesToArray(document.getElementById("editKeyTakeaways").value),
+        student_reflections: linesToArray(document.getElementById("editReflections").value),
+        coach_feedback: linesToArray(document.getElementById("editFeedback").value),
+        next_focus: document.getElementById("editNextFocus").value.trim(),
+        ai_reflection_prompt: document.getElementById("editAiPrompt").value.trim(),
+        raw_transcript: document.getElementById("editTranscript").value.trim(),
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "update",
+            secret: secret,
+            id: id,
+            updates: updates,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "Update failed");
         }
+
+        allRecords = data.records || allRecords;
+        if (data.students && data.students.length) studentList = data.students;
+        if (updates.student && studentList.indexOf(updates.student) !== -1) {
+          currentStudent = updates.student;
+        }
+        closeEditModal();
+        renderAll();
+        if (!document.getElementById("detailView").classList.contains("hidden")) {
+          openDetail(id);
+        }
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = tr.save;
+      }
+    }
+
+    async function deleteRecord(id) {
+      const tr = t();
+      // 刪除功能強制要求手動輸入密碼，避免兒童誤按刪除
+      const pass = prompt(tr.askDeletePass(id));
+      if (!pass) return;
+
+      const errBox = document.getElementById("errorBox");
+      errBox.classList.add("hidden");
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "delete",
+            secret: pass,
+            id: id,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || pass,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Delete failed");
+
+        allRecords = data.records || allRecords.filter((r) => r.id !== id);
+        if (data.students && data.students.length) studentList = data.students;
+        closeDetail();
+        renderAll();
+        alert(tr.deleteSuccess);
+      } catch (err) {
+        errBox.textContent = err.message || String(err);
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    function renderAll() {
+      renderStaticLabels();
+      renderTabs();
+      renderToolbar();
+      renderStats();
+      if (!document.getElementById("detailView").classList.contains("hidden")) {
+        const idText = document.querySelector("#detailView span.text-slate-400")?.textContent || "";
+        if (idText) openDetail(idText);
+      } else {
+        renderList();
+      }
+    }
+
+    async function loadInitialData() {
+      try {
+        const url = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "無法載入資料");
+
         allRecords = data.records || [];
         studentList = data.students && data.students.length ? data.students : ["Hailey", "Hayden"];
         isScopedLock = Boolean(data.isScopedLock);
@@ -467,29 +1098,22 @@
           currentStudent = studentList[0];
         }
 
-        renderTabs();
-        renderStats();
-        renderList();
+        renderAll();
         if (INITIAL_RECORD_ID) openDetail(INITIAL_RECORD_ID);
-      };
-
-      script.onerror = function () {
-        cleanup();
+      } catch (err) {
         document.getElementById("listView").innerHTML =
-          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">載入失敗：Apps Script 網址無法讀取（請確認已部署新版本且權限為 Anyone）。</p>`;
-      };
-
-      script.src = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}&callback=${cbName}&_t=${Date.now()}`;
-      document.body.appendChild(script);
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(err.message)}</p>`;
+      }
     }
 
     document.getElementById("audioInput").addEventListener("change", function (e) {
       const file = e.target.files[0];
       if (!file) return;
+      const tr = t();
 
       let secret = localStorage.getItem("fencing_api_secret") || "";
       if (!secret) {
-        secret = prompt("請輸入上載密碼（即 APP_API_SECRET，只需輸入一次）：") || "";
+        secret = prompt(tr.askSecretPrompt) || "";
         if (!secret) {
           e.target.value = "";
           return;
@@ -500,15 +1124,15 @@
       const errBox = document.getElementById("errorBox");
       const btnText = document.getElementById("uploadBtnText");
       errBox.classList.add("hidden");
-      btnText.textContent = `⏳ 正為「${currentStudent}」分析錄音（約 5-15 秒）...`;
+      btnText.textContent = tr.uploading(currentStudent);
 
       const reader = new FileReader();
       reader.onload = async function () {
         try {
-          // 刻意唔加 Content-Type: application/json header，避免 Apps Script 觸發 CORS preflight
           const res = await fetch(GAS_API_URL, {
             method: "POST",
             body: JSON.stringify({
+              action: "analyze",
               secret: secret,
               student: currentStudent,
               viewStudent: INITIAL_STUDENT || "",
@@ -526,9 +1150,7 @@
 
           allRecords = data.records || [data.record, ...allRecords];
           if (data.students && data.students.length) studentList = data.students;
-          renderTabs();
-          renderStats();
-          renderList();
+          renderAll();
           openDetail(data.record.id);
         } catch (err) {
           renderTabs();
@@ -541,7 +1163,9 @@
       reader.readAsDataURL(file);
     });
 
+    renderStaticLabels();
     renderTabs();
+    renderToolbar();
     loadInitialData();
   </script>
 </body>
