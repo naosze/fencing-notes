@@ -33,6 +33,7 @@ const HEADERS = [
   "raw_json",
   "student_reflections",
   "youtube_url",
+  "coach_comments",
 ];
 
 const SYSTEM_INSTRUCTION = `
@@ -52,7 +53,7 @@ const SYSTEM_INSTRUCTION = `
 2. 技術分類 (skills_detected)：
    - category 請優先歸類到以下 6 個主幹之一：
      「步法與距離」、「直接進攻」、「複合進攻與假動作」、「防守與還擊」、「進階戰術」、「規則與實戰思維」。
-     僅當訓練內容明顯不屬於以上 6 類（例如專項體能敏捷、心理調節訓練）時，才建立簡短清晰的中文新分類名稱。
+     僅當訓練內容明顯不屬於以上 6 類時，才建立簡短清晰的中文新分類名稱。
    - skill_name：精簡具體的技術名稱（中文為主，可附英文術語如「繞劍 (Disengage)」）。若提示中有附上學生過往已學技術清單，遇到相同技術時請沿用完全一致的名稱以便系統合併統計；確屬清單以外的新招式，請標記 is_new_skill 為 true。
 
 【內容抽取與反思要求】
@@ -131,11 +132,47 @@ const RESPONSE_SCHEMA = {
   ],
 };
 
+function signCoachShare_(student, idsStr) {
+  const secret =
+    PropertiesService.getScriptProperties().getProperty("APP_API_SECRET") ||
+    "FENCING_COACH_DEFAULT_SALT";
+  const raw = `${secret}|COACH|${String(student || "")}|${String(idsStr || "")}`;
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw);
+  return bytes
+    .map((b) => (b < 0 ? b + 256 : b).toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 20);
+}
+
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
+    if (p.mode === "coach") {
+      const student = String(p.student || "");
+      const idsStr = String(p.ids || "");
+      const sig = String(p.sig || "");
+      if (!idsStr || sig !== signCoachShare_(student, idsStr)) {
+        return jsonResponse({ ok: false, error: "教練分享連結無效或已過期" });
+      }
+      const allowedIds = idsStr.split(",").map((s) => s.trim()).filter(Boolean);
+      const matched = getAllRecordsRaw()
+        .filter((r) => allowedIds.indexOf(r.id) !== -1 && (!student || r.student === student))
+        .map((r) => {
+          const copy = Object.assign({}, r);
+          delete copy._driveUrl;
+          return copy;
+        });
+      return jsonResponse({
+        ok: true,
+        isCoachMode: true,
+        coachStudent: student,
+        records: matched,
+        students: student ? [student] : [],
+      });
+    }
+
     const data = getInitialData(p.student || "", p.code || "");
-    return jsonResponse(Object.assign({ ok: true }, data));
+    return jsonResponse(Object.assign({ ok: true, isCoachMode: false }, data));
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }
@@ -146,16 +183,66 @@ function doPost(e) {
     const props = PropertiesService.getScriptProperties();
     const expectedSecret = props.getProperty("APP_API_SECRET");
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    const action = body.action || "analyze";
 
+    // 教練模式留言（憑簽章 sig 驗證，無需主密碼，且僅能留言不可刪改其他欄位）
+    if (action === "coachComment") {
+      const student = String(body.student || "");
+      const idsStr = String(body.ids || "");
+      const sig = String(body.sig || "");
+      const targetId = String(body.id || "");
+      const isParent = Boolean(expectedSecret && body.secret === expectedSecret);
+      const allowedIds = idsStr.split(",").map((s) => s.trim()).filter(Boolean);
+      const isValidCoachSig =
+        Boolean(idsStr && targetId && sig === signCoachShare_(student, idsStr) && allowedIds.indexOf(targetId) !== -1);
+
+      if (!isParent && !isValidCoachSig) {
+        return jsonResponse({ ok: false, error: "教練驗證失敗，無法提交評語" });
+      }
+      if (!String(body.comment || "").trim()) {
+        throw new Error("請輸入教練評語內容");
+      }
+
+      const updated = addCoachCommentById_(targetId, body.author || "教練", body.comment);
+      if (isValidCoachSig && !isParent) {
+        const matched = getAllRecordsRaw()
+          .filter((r) => allowedIds.indexOf(r.id) !== -1 && (!student || r.student === student))
+          .map((r) => {
+            const copy = Object.assign({}, r);
+            delete copy._driveUrl;
+            return copy;
+          });
+        return jsonResponse({ ok: true, record: updated, records: matched });
+      }
+      return jsonResponse({
+        ok: true,
+        record: updated,
+        records: getFilteredRecords(body.viewStudent || "", body.accessCode || body.secret || ""),
+      });
+    }
+
+    // 其餘管理動作一律驗證主密碼
     if (expectedSecret && body.secret !== expectedSecret) {
       return jsonResponse({ ok: false, error: "Unauthorized" });
     }
 
-    const action = body.action || "analyze";
+    if (action === "verifySecret") {
+      return jsonResponse({ ok: true });
+    }
+
+    // 產生防竄改教練分享簽章
+    if (action === "createCoachLink") {
+      const student = String(body.student || "");
+      const idsArr = Array.isArray(body.ids) ? body.ids : String(body.ids || "").split(",");
+      const idsStr = idsArr.map((s) => String(s).trim()).filter(Boolean).join(",");
+      if (!idsStr) throw new Error("請至少選擇一堂筆記");
+      const sig = signCoachShare_(student, idsStr);
+      return jsonResponse({ ok: true, student, ids: idsStr, sig });
+    }
+
     const viewStudent = body.viewStudent || "";
     const accessCode = body.accessCode || body.secret || "";
 
-    // 1. 刪除筆記
     if (action === "delete") {
       if (!body.id) throw new Error("缺少紀錄 ID");
       deleteRecordById(body.id);
@@ -167,7 +254,6 @@ function doPost(e) {
       });
     }
 
-    // 2. 修改筆記
     if (action === "update") {
       if (!body.id || !body.updates) throw new Error("缺少更新資料");
       const updated = updateRecordById(body.id, body.updates);
@@ -179,7 +265,6 @@ function doPost(e) {
       });
     }
 
-    // 3. 手動直接新增（免經 AI）
     if (action === "createManual") {
       if (!body.record) throw new Error("缺少筆記資料");
       const created = createManualRecordCore(body.record);
@@ -192,7 +277,6 @@ function doPost(e) {
       });
     }
 
-    // 4. 文字輸入交由 AI 整理
     if (action === "analyzeText") {
       if (!body.text || !String(body.text).trim()) throw new Error("請輸入筆記文字內容");
       const student = cleanStudentName(body.student);
@@ -214,7 +298,6 @@ function doPost(e) {
       });
     }
 
-    // 5. 語音／現場錄音分析（含 iPhone Shortcut）
     if (!body.audioBase64) {
       return jsonResponse({ ok: false, error: "缺少 audioBase64" });
     }
@@ -269,15 +352,12 @@ function extractRecordDate(explicitDate, fileName, fileDate) {
 
   const fn = String(fileName || "").trim();
   if (fn) {
-    // 1. YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD
     let m = fn.match(/(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])/);
     if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
 
-    // 2. 港式 DD/MM/YYYY 或 DD-MM-YYYY（例如 21/11/2026集訓）
     m = fn.match(/(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})/);
     if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
 
-    // 3. 連續 8 碼 YYYYMMDD（例如 康康 20261224）
     m = fn.match(/(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
     if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   }
@@ -464,6 +544,7 @@ function createManualRecordCore(input) {
       next_bout_strategy: sparring.next_bout_strategy || null,
     },
     ai_reflection_prompt: input.ai_reflection_prompt || "",
+    coach_comments: [],
   };
 
   return persistNewRecord(parsed, student, recordDate, input.youtube_url || "");
@@ -477,6 +558,7 @@ function persistNewRecord(parsed, student, recordDate, youtubeUrl) {
       date: recordDate,
       student: student,
       youtube_url: String(youtubeUrl || "").trim(),
+      coach_comments: [],
     },
     parsed
   );
@@ -496,6 +578,9 @@ function buildSheetRowValues(record, jsonDriveUrl) {
 
   const sparring = record.sparring_details || {};
   const whyLost = sparring.why_lost || {};
+  const coachCommentsText = (record.coach_comments || [])
+    .map((c) => `[${c.date || ""} ${c.author || "教練"}] ${c.text}`)
+    .join("\n");
 
   return [
     record.id,
@@ -520,6 +605,7 @@ function buildSheetRowValues(record, jsonDriveUrl) {
     JSON.stringify(record),
     (record.student_reflections || []).join("\n"),
     record.youtube_url || "",
+    coachCommentsText,
   ];
 }
 
@@ -534,6 +620,37 @@ function findRowIndexById(sheet, recordId) {
 function extractDriveFileId(url) {
   const m = String(url || "").match(/\/d\/([a-zA-Z0-9_-]+)/);
   return m ? m[1] : "";
+}
+
+function addCoachCommentById_(recordId, author, text) {
+  const sheet = getMainSheet();
+  const rowNum = findRowIndexById(sheet, recordId);
+  if (rowNum === -1) throw new Error("找不到該筆紀錄");
+
+  const rowVals = sheet.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0];
+  const driveUrl = rowVals[18] || "";
+  const record = JSON.parse(rowVals[19]);
+  const nowHK = Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd HH:mm");
+
+  if (!Array.isArray(record.coach_comments)) record.coach_comments = [];
+  record.coach_comments.push({
+    author: String(author || "教練").trim() || "教練",
+    text: String(text || "").trim(),
+    date: nowHK,
+  });
+
+  let finalDriveUrl = driveUrl;
+  const fileId = extractDriveFileId(driveUrl);
+  if (fileId) {
+    try {
+      DriveApp.getFileById(fileId).setContent(JSON.stringify(record, null, 2));
+    } catch (e) {}
+  }
+
+  const newRow = buildSheetRowValues(record, finalDriveUrl);
+  sheet.getRange(rowNum, 1, 1, HEADERS.length).setValues([newRow]);
+  record._driveUrl = finalDriveUrl;
+  return record;
 }
 
 function updateRecordById(recordId, updates) {
@@ -777,12 +894,12 @@ function getAllRecordsRaw() {
       const rec = JSON.parse(rawJson);
       if (!rec.student) rec.student = studentCol || "未分類";
       if (!rec.youtube_url && ytCol) rec.youtube_url = ytCol;
+      if (!Array.isArray(rec.coach_comments)) rec.coach_comments = [];
       rec._driveUrl = driveUrl || "";
       records.push(rec);
     } catch (e) {}
   }
 
-  // 按課堂真實日期由新到舊排序
   records.sort(
     (a, b) =>
       String(b.date || "").localeCompare(String(a.date || "")) ||
