@@ -110,9 +110,10 @@
             <button id="viewBoutsBtn" onclick="setViewMode('bouts')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold"></button>
           </div>
 
-          <div class="flex flex-1 items-center justify-end gap-1.5 min-w-[190px]">
+          <div class="flex flex-1 flex-wrap items-center justify-end gap-1.5 min-w-[210px]">
+            <button id="starFilterBtn" onclick="toggleStarFilter()" class="rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"></button>
             <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2 py-1.5 text-xs text-slate-700"></select>
-            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[190px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
+            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[175px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
           </div>
         </div>
         <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5 text-xs"></div>
@@ -124,6 +125,36 @@
       <!-- 清單／表格／對戰系統主顯示區 -->
       <div id="listView" class="space-y-3">
         <p class="py-6 text-center text-sm text-slate-500">載入紀錄中...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔗 拼合重複對手戰績彈窗 -->
+  <div id="mergeOpponentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <h3 id="mergeModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeMergeOpponentModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <p id="lblMergeStep1" class="mb-1.5 font-semibold text-slate-700"></p>
+          <div id="mergeSourceList" class="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5"></div>
+        </div>
+        <div>
+          <label id="lblMergeStep2" class="mb-1 block font-semibold text-slate-700"></label>
+          <select id="mergeTargetPreset" onchange="if(this.value) document.getElementById('mergeTargetInput').value=this.value;" class="mb-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700"></select>
+          <input id="mergeTargetInput" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <label class="flex items-start gap-2 rounded-xl bg-amber-50/80 p-2.5 text-amber-950 ring-1 ring-amber-200 cursor-pointer">
+          <input id="mergeSaveAliasChk" type="checkbox" checked class="mt-0.5 accent-amber-700" />
+          <span id="lblMergeSaveAlias"></span>
+        </label>
+        <p id="mergeOpponentErr" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+      </div>
+      <div class="flex justify-end gap-2 border-t border-slate-200 pt-3">
+        <button onclick="closeMergeOpponentModal()" id="btnMergeCancel" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"></button>
+        <button onclick="submitMergeOpponents()" id="btnMergeSubmit" class="rounded-lg bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"></button>
       </div>
     </div>
   </div>
@@ -402,6 +433,7 @@
     let currentLang = localStorage.getItem("fencing_ui_lang") || "zh";
     let currentView = localStorage.getItem("fencing_view_mode") || "table";
     let currentTypeFilter = "";
+    let starOnlyFilter = false;
     let currentCategoryFilter = "";
     let selectedSkillTag = "";
     let tagOnlyNew = false;
@@ -417,6 +449,7 @@
     let renderedCategories = [];
     let renderedSkillTags = [];
     let renderedOpponents = [];
+    let renderedOpponentCounts = {};
 
     let manualTab = "ai";
     let speechRec = null;
@@ -455,6 +488,10 @@
         shortPrivate: "👤 個",
         shortGroup: "👥 團",
         shortSparring: "⚔️ 戰",
+        starFilterBtn: "🌟 精選",
+        starChip: "🌟 星標精選",
+        starTitleOn: "已加星標（點擊取消）",
+        starTitleOff: "點擊加上 🌟 星標",
         sessionAuto: "自動判斷（由 AI 辨識）",
         allTypes: "全部類型",
         skillDistribution: "技術分類分佈（點擊分類篩選）",
@@ -520,9 +557,20 @@
         queuePending: "⏸️ 排隊中",
         queueUploading: "⏳ AI 分析中...",
         boutsHeading: "⚔️ 對手對戰紀錄快速查詢（點擊對手姓名）",
+        boutsMergeBtn: "🔗 拼合重複對手",
         boutsEmpty: "尚未有包含對手名稱的實戰紀錄。",
         boutsAllOpponents: "全部對手",
         boutsCount: (o, n) => `與「${o}」的過往對戰紀錄（共 ${n} 場）`,
+        mergeModalTitle: "🔗 手動拼合重複對手戰績",
+        mergeStep1: "1. 勾選要拼合的重複名稱（可多選）：",
+        mergeStep2: "2. 選擇或輸入統一後的「對手主名稱」：",
+        mergePresetOpt: "（可從現有對手快速帶入，或直接於下方輸入）",
+        mergeTargetPh: "例如：陳梓喬 或 Ocean",
+        mergeSaveAlias: "同時記住此別名規則（日後新錄音出現相同寫法時，自動歸入同一位對手）",
+        mergeNeedSource: "請至少勾選 1 個要拼合的對手名稱。",
+        mergeNeedTarget: "請輸入拼合後的統一主名稱。",
+        mergeSubmitBtn: "確認拼合",
+        mergeDone: (n, target) => `完成拼合！已更新 ${n} 筆戰績紀錄至「${target}」。`,
         coachModalTitle: "🏅 留下教練評語",
         lblCoachAuthor: "教練稱呼",
         coachAuthorDefault: "教練",
@@ -616,6 +664,10 @@
         shortPrivate: "👤 Pri",
         shortGroup: "👥 Grp",
         shortSparring: "⚔️ Spa",
+        starFilterBtn: "🌟 Starred",
+        starChip: "🌟 Starred Only",
+        starTitleOn: "Starred (Tap to unstar)",
+        starTitleOff: "Tap to star 🌟",
         sessionAuto: "Auto-detect (AI)",
         allTypes: "All Types",
         skillDistribution: "Skill Category Distribution (Tap to filter)",
@@ -681,9 +733,19 @@
         queuePending: "⏸️ Queued",
         queueUploading: "⏳ Analyzing...",
         boutsHeading: "⚔️ Opponent Bout History (Tap opponent)",
+        boutsMergeBtn: "🔗 Merge Opponents",
         boutsEmpty: "No sparring records with opponent names yet.",
         boutsAllOpponents: "All Opponents",
         boutsCount: (o, n) => `Bouts vs "${o}" (${n})`,
+        mergeModalTitle: "🔗 Merge Duplicate Opponents",
+        mergeStep1: "1. Select duplicate opponent names to merge:",
+        mergeStep2: "2. Choose or enter unified target name:",
+        mergePresetOpt: "(Pick existing name or type below)",
+        mergeTargetPh: "e.g. Ocean",
+        mergeSaveAlias: "Remember alias rule for future voice memos",
+        mergeNeedSource: "Select at least 1 opponent name to merge.",
+        mergeNeedTarget: "Enter a unified opponent name.",
+        mergeDone: (n, target) => `Merged! Updated ${n} record(s) to "${target}".`,
         coachModalTitle: "🏅 Leave Coach Comment",
         lblCoachAuthor: "Coach Name",
         coachAuthorDefault: "Coach",
@@ -835,15 +897,9 @@
       const tr = t();
       if (val === "admin") {
         const s = requireSecret();
-        if (!s) {
-          renderTopBar();
-          return;
-        }
+        if (!s) { renderTopBar(); return; }
         try {
-          const res = await fetch(GAS_API_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "verifySecret", secret: s }),
-          });
+          const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "verifySecret", secret: s }) });
           const data = await res.json();
           if (!data.ok) {
             localStorage.removeItem("fencing_api_secret");
@@ -859,9 +915,7 @@
       }
       activeIdentity = val;
       localStorage.setItem("fencing_identity", val);
-      if (val !== "admin" && studentList.indexOf(val) !== -1) {
-        currentStudent = val;
-      }
+      if (val !== "admin" && studentList.indexOf(val) !== -1) currentStudent = val;
       renderAll();
     }
 
@@ -899,6 +953,11 @@
       renderAll();
     }
 
+    function toggleStarFilter() {
+      starOnlyFilter = !starOnlyFilter;
+      renderAll();
+    }
+
     function toggleCategoryByIndex(idx) {
       const cat = renderedCategories[idx] || "";
       currentCategoryFilter = currentCategoryFilter === cat ? "" : cat;
@@ -918,6 +977,7 @@
 
     function clearAllFilters() {
       currentTypeFilter = "";
+      starOnlyFilter = false;
       currentCategoryFilter = "";
       selectedSkillTag = "";
       selectedOpponent = "";
@@ -959,9 +1019,7 @@
         idSel.innerHTML =
           studentList.map((s) => `<option value="${esc(s)}">${esc(tr.identityAs(s))}</option>`).join("") +
           `<option value="admin">${esc(tr.identityAdmin)}</option>`;
-        if (activeIdentity !== "admin" && studentList.indexOf(activeIdentity) === -1) {
-          activeIdentity = studentList[0];
-        }
+        if (activeIdentity !== "admin" && studentList.indexOf(activeIdentity) === -1) activeIdentity = studentList[0];
         idSel.value = activeIdentity;
       }
 
@@ -1001,7 +1059,6 @@
         tabsEl.innerHTML = tabButtons + addBtn;
       }
 
-      // 權限列與觀摩模式提示
       const wrap = document.getElementById("actionButtonsWrap");
       const btnsGrid = wrap.querySelector(".grid");
       const viewerBanner = document.getElementById("viewerModeBanner");
@@ -1042,17 +1099,23 @@
       cBtn.className = currentView === "cards" ? theme.activeViewBtnClass : inactiveCls;
       bBtn.className = currentView === "bouts" ? theme.activeViewBtnClass : inactiveCls;
 
+      const sBtn = document.getElementById("starFilterBtn");
+      sBtn.textContent = tr.starFilterBtn;
+      sBtn.className = starOnlyFilter
+        ? "rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white shadow-sm"
+        : "rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50";
+
       const sel = document.getElementById("typeFilterSelect");
       sel.innerHTML = `
         <option value="">${esc(tr.allTypes)}</option>
         <option value="private">${esc(tr.sessionPrivate)}</option>
         <option value="group">${esc(tr.sessionGroup)}</option>
-        <option value="sparring">${esc(tr.sessionSparring)}</option>
-      `;
+        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
       sel.value = currentTypeFilter;
 
       const chipsEl = document.getElementById("activeFilterChips");
       const chips = [];
+      if (starOnlyFilter) chips.push(tr.starChip);
       if (currentTypeFilter) chips.push(`${tr.chipType}: ${getSessionBadge(currentTypeFilter).label}`);
       if (currentCategoryFilter) chips.push(`${tr.chipCategory}: ${currentCategoryFilter}`);
       if (selectedSkillTag) chips.push(`${tr.chipSkill}: ${selectedSkillTag}`);
@@ -1090,6 +1153,7 @@
 
     function getDisplayedRecords() {
       return getStudentRecords().filter((r) => {
+        if (starOnlyFilter && !r.is_starred) return false;
         if (currentTypeFilter && r.session_type !== currentTypeFilter) return false;
         if (currentCategoryFilter) {
           const hasCat = (r.skills_detected || []).some((s) => s.category === currentCategoryFilter);
@@ -1101,18 +1165,14 @@
         }
         if (!searchQuery) return true;
         const blob = [
-          r.date,
-          r.summary,
-          r.raw_transcript,
+          r.date, r.summary, r.raw_transcript,
           (r.key_takeaways || []).join(" "),
           (r.student_reflections || []).join(" "),
           (r.skills_detected || []).map((s) => s.skill_name).join(" "),
           (r.coach_comments || []).map((c) => c.text).join(" "),
           r.sparring_details && r.sparring_details.opponent_name,
           r.ai_reflection_prompt,
-        ]
-          .join(" ")
-          .toLowerCase();
+        ].join(" ").toLowerCase();
         return blob.includes(searchQuery);
       });
     }
@@ -1125,8 +1185,10 @@
 
       const skillMap = {};
       let totalSkills = 0;
+      let starredCount = 0;
 
       records.forEach((r) => {
+        if (r.is_starred) starredCount += 1;
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
         (r.skills_detected || []).forEach((s) => {
           if (!s || !s.skill_name) return;
@@ -1156,7 +1218,7 @@
         (a, b) => b.sessions.length - a.sessions.length || a.name.localeCompare(b.name)
       );
 
-      return { totalSessions: records.length, sessionCounts, skillCategoryStats, skillTags };
+      return { totalSessions: records.length, starredCount, sessionCounts, skillCategoryStats, skillTags };
     }
 
     function renderStats() {
@@ -1172,12 +1234,18 @@
       }
       sec.className = theme.statsSectionClass;
 
-      // 單行迷你膠囊條（永遠顯示且可點擊篩選）
       const pills = [
         { key: "private", label: `${tr.shortPrivate} ${stats.sessionCounts.private}`, activeCls: "bg-purple-700 text-white", baseCls: "bg-white text-purple-900 ring-1 ring-purple-200 hover:bg-purple-50" },
         { key: "group", label: `${tr.shortGroup} ${stats.sessionCounts.group}`, activeCls: "bg-sky-700 text-white", baseCls: "bg-white text-sky-900 ring-1 ring-sky-200 hover:bg-sky-50" },
         { key: "sparring", label: `${tr.shortSparring} ${stats.sessionCounts.sparring}`, activeCls: "bg-amber-700 text-white", baseCls: "bg-white text-amber-900 ring-1 ring-amber-200 hover:bg-amber-50" },
       ];
+
+      const starPill = `
+        <button onclick="toggleStarFilter()" class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+          starOnlyFilter
+            ? "bg-amber-500 text-white"
+            : "bg-white text-amber-800 ring-1 ring-amber-300 hover:bg-amber-50"
+        }">🌟 ${stats.starredCount}</button>`;
 
       document.getElementById("statsMiniBar").innerHTML =
         `<span class="font-bold text-slate-700">${esc(tr.statsMiniPrefix(stats.totalSessions))}</span>` +
@@ -1188,7 +1256,8 @@
                 currentTypeFilter === p.key ? p.activeCls : p.baseCls
               }">${esc(p.label)}</button>`
           )
-          .join("");
+          .join("") +
+        starPill;
 
       document.getElementById("statsToggleBtn").textContent = statsExpanded
         ? tr.statsToggleOpen
@@ -1271,6 +1340,7 @@
                   <div class="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
                     <div class="space-y-1 flex-1 min-w-[200px]">
                       <div class="flex items-center gap-2">
+                        ${rec.is_starred ? "<span>🌟</span>" : ""}
                         <span class="font-bold text-slate-800">${esc(rec.date)}</span>
                         <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
                       </div>
@@ -1284,6 +1354,56 @@
       } else {
         tlBox.classList.add("hidden");
         tlBox.innerHTML = "";
+      }
+    }
+
+    // --- 🌟 星標切換 ---
+    function starButtonHtml(rec, sizeClass) {
+      const tr = t();
+      const starred = Boolean(rec.is_starred);
+      const cls = sizeClass || "px-1.5 py-0.5 text-xs";
+      if (!canEditCurrentStudent()) {
+        return starred ? `<span class="inline-flex items-center rounded-full bg-amber-100 ${cls}" title="🌟">🌟</span>` : "";
+      }
+      return starred
+        ? `<button type="button" onclick="toggleStar('${esc(rec.id)}')" title="${esc(tr.starTitleOn)}" class="inline-flex items-center rounded-full bg-amber-100 ring-1 ring-amber-300 hover:bg-amber-200 transition ${cls}">🌟</button>`
+        : `<button type="button" onclick="toggleStar('${esc(rec.id)}')" title="${esc(tr.starTitleOff)}" class="inline-flex items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 hover:text-amber-500 hover:ring-amber-300 transition ${cls}">☆</button>`;
+    }
+
+    async function toggleStar(id) {
+      const rec = allRecords.find((r) => r.id === id);
+      if (!rec) return;
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const prevVal = Boolean(rec.is_starred);
+      const nextVal = !prevVal;
+      rec.is_starred = nextVal;
+      renderAll();
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "toggleStar",
+            secret,
+            id,
+            starred: nextVal,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "星標更新失敗");
+        }
+        if (data.records) allRecords = data.records;
+        renderAll();
+      } catch (err) {
+        rec.is_starred = prevVal;
+        renderAll();
+        alert(err.message || String(err));
       }
     }
 
@@ -1327,10 +1447,7 @@
 
     async function generateAndShareCoachLink() {
       const tr = t();
-      if (selectedShareIds.length === 0) {
-        alert(tr.shareNeedPick);
-        return;
-      }
+      if (selectedShareIds.length === 0) { alert(tr.shareNeedPick); return; }
       const secret = requireSecret();
       if (!secret) return;
 
@@ -1359,12 +1476,7 @@
 
         try { await navigator.clipboard.writeText(shareUrl); } catch (e) {}
         if (navigator.share) {
-          try {
-            await navigator.share({
-              title: `${currentStudent} 劍擊學習筆記（教練檢視）`,
-              url: shareUrl,
-            });
-          } catch (e) {}
+          try { await navigator.share({ title: `${currentStudent} 劍擊學習筆記（教練檢視）`, url: shareUrl }); } catch (e) {}
         }
         prompt(tr.shareLinkReady, shareUrl);
         toggleShareSelectMode(false);
@@ -1424,14 +1536,16 @@
             .map((s) => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">${esc(s.skill_name)}</span>`)
             .join(" ");
           const checked = selectedShareIds.indexOf(rec.id) !== -1 ? "checked" : "";
+          const rowBg = rec.is_starred ? "bg-amber-50/45" : "bg-white/85";
 
           return `
-            <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
+            <tr class="border-t ${theme.tableBorderClass} ${rowBg} align-top hover:bg-white">
               <td class="w-px whitespace-nowrap px-2 py-3 text-center" title="${esc(rec.date)}">
                 <div class="flex flex-col items-center gap-1">
                   ${isShareSelectMode ? `<input type="checkbox" ${checked} onchange="toggleShareId('${esc(rec.id)}')" class="h-4 w-4 accent-indigo-600 cursor-pointer" />` : ""}
                   <span class="text-[11px] font-bold text-slate-700">${esc(formatCompactDate(rec.date))}</span>
                   <span class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}">${esc(badge.short)}</span>
+                  ${starButtonHtml(rec, "px-1.5 py-0.5 text-[11px]")}
                 </div>
               </td>
               <td class="w-[52%] min-w-[205px] px-2.5 py-3 text-xs text-slate-800 space-y-2">
@@ -1490,11 +1604,13 @@
           const badge = getSessionBadge(rec.session_type);
           const reflections = rec.student_reflections || [];
           const checked = selectedShareIds.indexOf(rec.id) !== -1 ? "checked" : "";
+          const starRing = rec.is_starred ? "ring-2 ring-amber-300" : "";
           return `
-            <article class="${theme.cardClass}">
+            <article class="${theme.cardClass} ${starRing}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   ${isShareSelectMode ? `<input type="checkbox" ${checked} onchange="toggleShareId('${esc(rec.id)}')" class="h-4 w-4 accent-indigo-600 cursor-pointer" />` : ""}
+                  ${starButtonHtml(rec, "px-2 py-0.5 text-xs")}
                   <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
                   <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
                 </div>
@@ -1521,6 +1637,7 @@
     function renderBoutsView() {
       const tr = t();
       const theme = getTheme(currentStudent);
+      const canEdit = canEditCurrentStudent();
       const sparringRecs = getStudentRecords().filter(
         (r) => r.sparring_details && r.sparring_details.opponent_name
       );
@@ -1535,13 +1652,12 @@
           .split(/[、,，\/&]+/)
           .map((s) => s.trim())
           .filter(Boolean)
-          .forEach((op) => {
-            opCounts[op] = (opCounts[op] || 0) + 1;
-          });
+          .forEach((op) => { opCounts[op] = (opCounts[op] || 0) + 1; });
       });
 
       const opList = Object.keys(opCounts).sort((a, b) => opCounts[b] - opCounts[a]);
       renderedOpponents = opList;
+      renderedOpponentCounts = opCounts;
 
       const opChips = opList
         .map((op, idx) => {
@@ -1553,22 +1669,16 @@
         .join("");
 
       const filteredBouts = sparringRecs.filter((r) => {
+        if (starOnlyFilter && !r.is_starred) return false;
         if (selectedOpponent) {
-          const ops = String(r.sparring_details.opponent_name || "")
-            .split(/[、,，\/&]+/)
-            .map((s) => s.trim());
+          const ops = String(r.sparring_details.opponent_name || "").split(/[、,，\/&]+/).map((s) => s.trim());
           if (!ops.includes(selectedOpponent)) return false;
         }
         if (searchQuery) {
           const blob = [
-            r.date,
-            r.sparring_details.opponent_name,
-            r.sparring_details.score,
-            r.sparring_details.next_bout_strategy,
-            r.sparring_details.why_lost && r.sparring_details.why_lost.detail,
-          ]
-            .join(" ")
-            .toLowerCase();
+            r.date, r.sparring_details.opponent_name, r.sparring_details.score,
+            r.sparring_details.next_bout_strategy, r.sparring_details.why_lost && r.sparring_details.why_lost.detail,
+          ].join(" ").toLowerCase();
           if (!blob.includes(searchQuery)) return false;
         }
         return true;
@@ -1577,10 +1687,12 @@
       const cards = filteredBouts
         .map((rec) => {
           const sp = rec.sparring_details;
+          const starRing = rec.is_starred ? "ring-2 ring-amber-300" : "";
           return `
-            <div class="${theme.cardClass}">
+            <div class="${theme.cardClass} ${starRing}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
+                  ${starButtonHtml(rec, "px-2 py-0.5 text-xs")}
                   <span class="font-bold text-slate-900">${esc(rec.date)}</span>
                   <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">${esc(sp.opponent_name)}</span>
                 </div>
@@ -1602,7 +1714,10 @@
           <div class="rounded-xl bg-amber-50/80 p-3.5 ring-1 ring-amber-200 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-amber-950">${esc(tr.boutsHeading)}</span>
-              ${selectedOpponent ? `<button onclick="selectedOpponent=''; renderList();" class="text-xs font-semibold text-amber-800 underline">${esc(tr.boutsAllOpponents)}</button>` : ""}
+              <div class="flex flex-wrap items-center gap-2">
+                ${selectedOpponent ? `<button onclick="selectedOpponent=''; renderList();" class="text-xs font-semibold text-amber-800 underline">${esc(tr.boutsAllOpponents)}</button>` : ""}
+                ${canEdit && opList.length >= 1 ? `<button onclick="openMergeOpponentModal()" class="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">${esc(tr.boutsMergeBtn)}</button>` : ""}
+              </div>
             </div>
             <div class="flex flex-wrap gap-1.5">${opChips}</div>
           </div>
@@ -1611,13 +1726,104 @@
         </div>`;
     }
 
+    // --- 🔗 拼合重複對手戰績彈窗 ---
+    function openMergeOpponentModal() {
+      const tr = t();
+      document.getElementById("mergeModalTitle").textContent = tr.mergeModalTitle;
+      document.getElementById("lblMergeStep1").textContent = tr.mergeStep1;
+      document.getElementById("lblMergeStep2").textContent = tr.mergeStep2;
+      document.getElementById("mergeTargetInput").placeholder = tr.mergeTargetPh;
+      document.getElementById("mergeTargetInput").value = "";
+      document.getElementById("lblMergeSaveAlias").textContent = tr.mergeSaveAlias;
+      document.getElementById("mergeSaveAliasChk").checked = true;
+      document.getElementById("btnMergeCancel").textContent = tr.cancel;
+      document.getElementById("btnMergeSubmit").textContent = tr.mergeSubmitBtn;
+      document.getElementById("mergeOpponentErr").classList.add("hidden");
+
+      document.getElementById("mergeSourceList").innerHTML = renderedOpponents
+        .map(
+          (op, idx) => `
+          <label class="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200 cursor-pointer hover:bg-amber-50/50">
+            <div class="flex items-center gap-2">
+              <input type="checkbox" name="mergeSourceChk" value="${esc(op)}" class="h-4 w-4 accent-amber-700" />
+              <span class="font-medium text-slate-800">${esc(op)}</span>
+            </div>
+            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">${renderedOpponentCounts[op] || 0} 場</span>
+          </label>`
+        )
+        .join("");
+
+      document.getElementById("mergeTargetPreset").innerHTML =
+        `<option value="">${esc(tr.mergePresetOpt)}</option>` +
+        renderedOpponents.map((op) => `<option value="${esc(op)}">${esc(op)} (${renderedOpponentCounts[op] || 0})</option>`).join("");
+
+      const m = document.getElementById("mergeOpponentModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeMergeOpponentModal() {
+      const m = document.getElementById("mergeOpponentModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function submitMergeOpponents() {
+      const tr = t();
+      const errEl = document.getElementById("mergeOpponentErr");
+      errEl.classList.add("hidden");
+
+      const checked = Array.from(document.querySelectorAll('input[name="mergeSourceChk"]:checked')).map((el) => el.value);
+      const targetName = document.getElementById("mergeTargetInput").value.trim();
+      const saveAlias = document.getElementById("mergeSaveAliasChk").checked;
+
+      if (checked.length === 0) { errEl.textContent = tr.mergeNeedSource; errEl.classList.remove("hidden"); return; }
+      if (!targetName) { errEl.textContent = tr.mergeNeedTarget; errEl.classList.remove("hidden"); return; }
+
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const btn = document.getElementById("btnMergeSubmit");
+      btn.disabled = true;
+      btn.textContent = tr.saving;
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "mergeOpponents",
+            secret,
+            student: currentStudent,
+            fromNames: checked,
+            targetName,
+            saveAlias,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "拼合失敗");
+        }
+        allRecords = data.records || allRecords;
+        selectedOpponent = targetName;
+        closeMergeOpponentModal();
+        renderAll();
+        alert(tr.mergeDone(data.updatedCount || 0, targetName));
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = tr.mergeSubmitBtn;
+      }
+    }
+
     function renderList() {
       const tr = t();
       const lv = document.getElementById("listView");
-      if (currentView === "bouts") {
-        lv.innerHTML = renderBoutsView();
-        return;
-      }
+      if (currentView === "bouts") { lv.innerHTML = renderBoutsView(); return; }
       const list = getDisplayedRecords();
       if (list.length === 0) {
         lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyList(currentStudent))}</p>`;
@@ -1678,6 +1884,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
           <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
           <div class="flex flex-wrap items-center gap-1.5">
+            ${starButtonHtml(rec, "px-2.5 py-1 text-xs")}
             ${videoButtonHtml(rec)}
             ${isCoachMode || activeIdentity === "admin" ? `<button onclick="openCoachCommentModal('${esc(rec.id)}')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100">${esc(tr.btnCoachComment)}</button>` : ""}
             <button onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.printTop)}</button>
@@ -1783,23 +1990,14 @@
       const errEl = document.getElementById("coachCommentErr");
       const btn = document.getElementById("btnCoachSubmit");
 
-      if (!comment) {
-        errEl.textContent = tr.coachCommentPlaceholder;
-        errEl.classList.remove("hidden");
-        return;
-      }
+      if (!comment) { errEl.textContent = tr.coachCommentPlaceholder; errEl.classList.remove("hidden"); return; }
 
       localStorage.setItem("fencing_coach_name", author);
       errEl.classList.add("hidden");
       btn.disabled = true;
       btn.textContent = tr.saving;
 
-      const payload = {
-        action: "coachComment",
-        id,
-        author,
-        comment,
-      };
+      const payload = { action: "coachComment", id, author, comment };
       if (isCoachMode) {
         payload.student = INITIAL_STUDENT;
         payload.ids = COACH_IDS;
@@ -1829,11 +2027,7 @@
     function renderUploadQueue() {
       const tr = t();
       const box = document.getElementById("uploadQueueBox");
-      if (uploadQueue.length === 0) {
-        box.classList.add("hidden");
-        box.innerHTML = "";
-        return;
-      }
+      if (uploadQueue.length === 0) { box.classList.add("hidden"); box.innerHTML = ""; return; }
       box.classList.remove("hidden");
       const doneCount = uploadQueue.filter((q) => q.status === "done").length;
       const allFinished = uploadQueue.every((q) => q.status === "done" || q.status === "error");
@@ -1923,18 +2117,13 @@
       if (!secret) return;
 
       uploadQueue = files.map((file) => ({
-        file,
-        student: currentStudent,
-        status: "pending",
-        message: "",
-        recordId: "",
+        file, student: currentStudent, status: "pending", message: "", recordId: "",
       }));
       renderUploadQueue();
 
       for (let i = 0; i < uploadQueue.length; i++) {
         await processQueueItem(i, secret);
       }
-
       if (uploadQueue.length === 1 && uploadQueue[0].status === "done" && uploadQueue[0].recordId) {
         openDetail(uploadQueue[0].recordId);
       }
@@ -1990,7 +2179,6 @@
       document.getElementById("dirNextStrat").placeholder = tr.phNextStrat;
       document.getElementById("lblDirYoutube").textContent = tr.lblManYoutubeAi;
       document.getElementById("btnManCancel").textContent = tr.cancel;
-
       document.getElementById("dirLostCat").innerHTML = `
         <option value="">失分分類（選填）</option>
         <option value="戰術判斷">戰術判斷</option>
@@ -2160,8 +2348,7 @@
             method: "POST",
             body: JSON.stringify({
               action: "analyze",
-              secret,
-              student,
+              secret, student,
               date: document.getElementById("manDate").value,
               sessionType: document.getElementById("manType").value,
               youtubeUrl: document.getElementById("manYoutubeAi").value.trim(),
@@ -2439,9 +2626,7 @@
     function executePrint() {
       const tr = t();
       const level = (document.querySelector('input[name="printLevel"]:checked') || {}).value || "standard";
-      const targets = activeDetailId
-        ? allRecords.filter((r) => r.id === activeDetailId)
-        : getDisplayedRecords();
+      const targets = activeDetailId ? allRecords.filter((r) => r.id === activeDetailId) : getDisplayedRecords();
 
       const bodyHtml = targets
         .map((rec) => {
@@ -2451,7 +2636,7 @@
           return `
             <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; margin-bottom:14px; page-break-inside:avoid;">
               <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
-                <strong>${esc(rec.date)} ｜ ${esc(badge.label)}</strong>
+                <strong>${rec.is_starred ? "🌟 " : ""}${esc(rec.date)} ｜ ${esc(badge.label)}</strong>
                 <span style="color:#64748b;">${esc(rec.student || currentStudent)}</span>
               </div>
               <p style="font-size:14px; font-weight:bold; margin:4px 0 8px;">${esc(rec.summary)}</p>
