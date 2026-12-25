@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script>
     // 👇👇👇 只改呢一行！貼上你條 Google Apps Script /exec 網址 👇👇👇
-    let GAS_API_URL = "https://script.googleusercontent.com/macros/echo?user_content_key=AYwcFurT0dwqjrbGkrf4i12mI7FZjqUu1E9K6Clz92E3qvzbmx6iC772nTBKESNUIFu36NAnsHBQJDsDdLwCGzf_pV1aTLTYh_DMB9VgCkf-ri2My6RroDbiWSqpGRBD0i8RB3pl9jOjw1GyGbex3xMG_eC8WBxhMIdbcD61gmvE4Qyrl3vqjLFGxc_ysSSHo_0KeI25S59UYqGm-XCwvJtA4BXbOv9yyoafTLx2FerLmSN9ah_7FFlcVmOcSXnDLV6slxOdwTHiNJcWtHBzIKZNmyHcpipqOQ&lib=MAH3GY0YsVhJyp-spqdnKxcY3WaZyrLNf";
+    let GAS_API_URL = "https://script.googleusercontent.com/macros/echo?user_content_key=AYwcFurL_VVTrv0Z0weTmFy7TYTP3Ul_gVbftAfPfleFQDaVZ-GDKIUOAtFBO2h2X8WlF5jGQ4vaTaAmT2DDL5d4t_x_u8PGGDq66V8cr6rWPDsOp0z1QgVONXpwlVCAwqn6lqA-3xnScGG6qwrzYSMMmpwwtiDrzEoU2J9NXMiB_k2zrHwbwXg_dBTYcVeyBqETevyCrBId5fNk-VfgsoiBwKOYjDh62YUV__FO9zL0w0U-BXGT8G3kbSxySuG5Z8J3K_7mjmhGkPGo2K2gQhHMbzhsrEvipA&lib=MAH3GY0YsVhJyp-spqdnKxcY3WaZyrLNf";
   </script>
   <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -17,7 +17,7 @@
         margin: 0 !important;
         color: #111827 !important;
       }
-      #appShell, #editModal, #manualBoutModal, #printModal {
+      #appShell, #editModal, #manualBoutModal, #manualNoteModal, #printModal {
         display: none !important;
       }
       #printArea {
@@ -37,6 +37,9 @@
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
       <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
       <div class="flex flex-wrap items-center gap-2">
+        <button id="openManualNoteBtn" onclick="openManualNoteModal()" class="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700">
+          ✍️ 手動筆記
+        </button>
         <button id="openManualBoutBtn" onclick="openManualBoutModal()" class="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700">
           ➕ 新增對戰
         </button>
@@ -61,10 +64,15 @@
       class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200"
     >
       <div class="space-y-2">
-        <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
-          <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
-          <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
-        </label>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <label id="uploadBtn" class="sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
+            <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
+            <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
+          </label>
+          <button id="subManualNoteBtn" onclick="openManualNoteModal()" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-white transition-colors">
+            ✍️ 手動輸入筆記
+          </button>
+        </div>
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
@@ -101,6 +109,100 @@
 
   <!-- 專屬列印排版區 -->
   <div id="printArea" class="hidden mx-auto max-w-4xl bg-white text-slate-900"></div>
+
+  <!-- 手動新增筆記彈窗（AI 文字整理 ＋ 直接填表） -->
+  <div id="manualNoteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="manualNoteModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeManualNoteModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+
+      <!-- 模式切換 Tab -->
+      <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <button type="button" id="tabAiTextBtn" onclick="switchManualNoteTab('ai')" class="rounded-lg py-2 transition"></button>
+        <button type="button" id="tabDirectFormBtn" onclick="switchManualNoteTab('direct')" class="rounded-lg py-2 transition"></button>
+      </div>
+
+      <!-- 共用基本資料：學生、日期、堂類、YouTube -->
+      <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+        <div>
+          <label id="lblNoteStudent" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="noteStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblNoteDate" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="noteDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblNoteType" class="mb-1 block font-semibold text-slate-700"></label>
+          <select id="noteType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
+        </div>
+      </div>
+
+      <!-- 分頁 1：AI 整理文字 -->
+      <form id="aiTextForm" onsubmit="submitAiTextNote(event)" class="space-y-3 text-xs">
+        <div>
+          <label id="lblNoteText" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="noteRawText" rows="6" required class="w-full rounded-lg border border-slate-300 p-2.5 leading-relaxed"></textarea>
+        </div>
+        <div>
+          <label id="lblNoteAiYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="noteAiYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <p id="manualNoteAiError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelNoteAi" onclick="closeManualNoteModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+          <button type="submit" id="btnSubmitAiText" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"></button>
+        </div>
+      </form>
+
+      <!-- 分頁 2：直接填表儲存 -->
+      <form id="directNoteForm" onsubmit="submitDirectNote(event)" class="hidden space-y-3 text-xs">
+        <div>
+          <label id="lblDirectSummary" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="dirSummary" rows="2" required class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblDirectSkills" class="mb-1.5 block font-semibold text-slate-700"></label>
+          <div id="directSkillsBox" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblDirectKeyTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirKeyTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblDirectReflections" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblDirectFeedback" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblDirectNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+        <div>
+          <label id="lblDirectYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="dirYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblDirectTranscript" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="dirTranscript" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <p id="manualNoteDirectError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelNoteDirect" onclick="closeManualNoteModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+          <button type="submit" id="btnSubmitDirectNote" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 列印詳細程度選擇彈窗 -->
   <div id="printModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
@@ -295,6 +397,8 @@
     const INITIAL_STUDENT = params.get("student") || "";
     const INITIAL_CODE = params.get("code") || "";
 
+    const SKILL_CATEGORIES = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
+
     let allRecords = [];
     let studentList = ["Hailey", "Hayden"];
     let currentStudent = INITIAL_STUDENT || "Hailey";
@@ -306,14 +410,17 @@
     let selectedOpponent = "";
     let currentDetailId = "";
     let editingBouts = [];
+    let manualNoteTab = "ai";
 
     const I18N = {
       zh: {
         appTitle: "🤺 劍擊學習筆記",
         refresh: "🔄 重新整理",
+        btnManualNote: "✍️ 手動筆記",
         btnManualBout: "➕ 新增對戰",
         btnPrint: "🖨️ 列印",
-        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」筆記`,
+        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」`,
+        subManualNote: "✍️ 手動輸入文字筆記",
         uploading: (s) => `⏳ 正在為「${s}」分析錄音（約 5-15 秒）...`,
         addStudent: "+ 新增",
         addStudentPrompt: "請輸入新學生姓名：",
@@ -360,7 +467,7 @@
         whyLost: (c) => `失分原因（${c}）：`,
         nextBoutStrategy: "破局策略",
         aiPromptTitle: "🎯 助教反思引導",
-        viewTranscript: "查看修正後完整語音逐字稿",
+        viewTranscript: "查看修正後完整語音／文字紀錄",
         downloadJson: "⬇️ 下載 JSON",
         driveFile: "📁 Google Drive 檔案",
         rawJson: "展開 Raw JSON",
@@ -384,6 +491,26 @@
         askDeletePass: (id) => `確定要刪除筆記 ${id} 嗎？此操作無法復原。\n請輸入刪除密碼：`,
         deleteSuccess: "已成功刪除筆記。",
         noVideoPrompt: "此筆記尚未加入影片連結。是否現在開啟「修改」以貼上 YouTube 連結？",
+        manualNoteTitle: "✍️ 手動輸入學習筆記",
+        tabAiText: "✨ 輸入文字（AI 自動整理分類）",
+        tabDirectForm: "📝 直接填寫欄位（免經 AI）",
+        lblNoteStudent: "學生姓名",
+        lblNoteDate: "課堂日期",
+        lblNoteType: "課堂類型",
+        optAutoType: "自動判斷（由 AI 辨識）",
+        lblNoteText: "課堂內容與筆記文字",
+        noteTextPlaceholder: "例如：今日個人課教練調整了出劍前肩膀過高的問題，練習了壓劍後繞劍（Disengage）刺擊。實戰對打陳梓喬 3 比 4 落敗，因為最後太急忘記觀察...",
+        lblNoteYoutube: "🎬 YouTube 影片連結（選填）",
+        btnSubmitAiText: "✨ AI 整理並儲存",
+        analyzingText: "⏳ AI 正在整理筆記...",
+        lblDirectSummary: "課堂摘要（必填）",
+        lblDirectSkills: "涉及技術分類（可多選）",
+        lblDirectKeyTakeaways: "內容重點（每行一項）",
+        lblDirectReflections: "學生反思（每行一項）",
+        lblDirectFeedback: "教練指導建議（每行一項）",
+        lblDirectNextFocus: "下次練習焦點",
+        lblDirectTranscript: "完整筆記備註（選填）",
+        btnSubmitDirectNote: "💾 直接儲存筆記",
         editTitle: "✏️ 修改筆記與對戰明細",
         lblDate: "日期",
         lblStudent: "學生姓名",
@@ -396,7 +523,7 @@
         lblFeedback: "教練指導建議（每行一項）",
         lblNextFocus: "下次練習焦點",
         lblAiPrompt: "助教反思引導",
-        lblTranscript: "語音逐字稿全文",
+        lblTranscript: "語音／文字紀錄全文",
         lblEditBoutsHeader: "⚔️ 逐場對戰明細（可修正對手姓名與比分）",
         btnAddEditBout: "+ 新增一場對戰",
         lblBoutOpp: "對手姓名",
@@ -430,9 +557,9 @@
         lblPrintCompact: "精簡版（場邊速覽）",
         descPrintCompact: "只列印日期、類型、重點條列、比分與破局策略，節省紙張方便賽前速讀。",
         lblPrintStandard: "標準版（完整學習筆記）",
-        descPrintStandard: "包含摘要、學習目的、技術分類、重點、學生反思、教練建議與對戰分析（不含逐字稿）。",
+        descPrintStandard: "包含摘要、學習目的、技術分類、重點、學生反思、教練建議與對戰分析（不含全文）。",
         lblPrintFull: "完整版（存檔全紀錄）",
-        descPrintFull: "包含標準版所有內容，並附上完整修正後語音逐字稿全文。",
+        descPrintFull: "包含標準版所有內容，並附上完整語音／文字紀錄全文。",
         btnConfirmPrint: "立即列印 / 存成 PDF",
         printGeneratedAt: "列印時間：",
         newSkillBadge: " ★新技術",
@@ -440,9 +567,11 @@
       en: {
         appTitle: "🤺 Fencing Learning Notes",
         refresh: "🔄 Refresh",
+        btnManualNote: "✍️ Add Note",
         btnManualBout: "➕ Add Bout",
         btnPrint: "🖨️ Print",
         uploadBtn: (s) => `🎙️ Upload Voice Memo to ${s}`,
+        subManualNote: "✍️ Type Manual Note",
         uploading: (s) => `⏳ Analyzing audio for ${s} (5-15s)...`,
         addStudent: "+ Add",
         addStudentPrompt: "Enter new student name:",
@@ -466,9 +595,9 @@
         colNotes: "Key Notes & Transcript",
         colReflection: "Student Reflection",
         colActions: "Actions",
-        expandTranscript: "Expand Full Transcript",
+        expandTranscript: "Expand Full Text",
         noTranscript: "No transcript available",
-        noReflection: "No explicit self-reflection in audio; key takeaways:",
+        noReflection: "No explicit self-reflection; key takeaways:",
         aiGuidePrefix: "Coach Prompt: ",
         btnVideo: "🎬 Video",
         btnNoVideoTitle: "No YouTube link yet. Click Edit to add.",
@@ -489,7 +618,7 @@
         whyLost: (c) => `Why Lost (${c}): `,
         nextBoutStrategy: "Counter Strategy",
         aiPromptTitle: "🎯 Reflection Prompt",
-        viewTranscript: "View Full Transcript",
+        viewTranscript: "View Full Transcript / Note",
         downloadJson: "⬇️ Download JSON",
         driveFile: "📁 Google Drive File",
         rawJson: "Show Raw JSON",
@@ -513,6 +642,26 @@
         askDeletePass: (id) => `Delete note ${id}? This cannot be undone.\nEnter passcode to confirm:`,
         deleteSuccess: "Note deleted.",
         noVideoPrompt: "No YouTube link attached yet. Open Edit to add one now?",
+        manualNoteTitle: "✍️ Add Manual Note",
+        tabAiText: "✨ Paste/Type Text (AI Organizes)",
+        tabDirectForm: "📝 Fill Form Directly (No AI)",
+        lblNoteStudent: "Student",
+        lblNoteDate: "Date",
+        lblNoteType: "Session Type",
+        optAutoType: "Auto-detect (by AI)",
+        lblNoteText: "Session Notes / Text",
+        noteTextPlaceholder: "Type or paste what happened in class, coach feedback, or sparring results...",
+        lblNoteYoutube: "🎬 YouTube URL (optional)",
+        btnSubmitAiText: "✨ Organize with AI & Save",
+        analyzingText: "⏳ Organizing note...",
+        lblDirectSummary: "Summary (required)",
+        lblDirectSkills: "Skills Practiced (multi-select)",
+        lblDirectKeyTakeaways: "Key Takeaways (one per line)",
+        lblDirectReflections: "Student Reflections (one per line)",
+        lblDirectFeedback: "Coach Feedback (one per line)",
+        lblDirectNextFocus: "Next Focus",
+        lblDirectTranscript: "Full Note Details (optional)",
+        btnSubmitDirectNote: "💾 Save Note Directly",
         editTitle: "✏️ Edit Note & Bouts",
         lblDate: "Date",
         lblStudent: "Student",
@@ -525,7 +674,7 @@
         lblFeedback: "Coach Feedback (one per line)",
         lblNextFocus: "Next Focus",
         lblAiPrompt: "Coach Reflection Prompt",
-        lblTranscript: "Full Transcript",
+        lblTranscript: "Full Transcript / Note",
         lblEditBoutsHeader: "⚔️ Bout-by-Bout Details (Fix Opponent Name / Score)",
         btnAddEditBout: "+ Add Bout",
         lblBoutOpp: "Opponent Name",
@@ -559,9 +708,9 @@
         lblPrintCompact: "Compact (Ringside Cheat Sheet)",
         descPrintCompact: "Date, type, key bullets, scores, and counter strategies only.",
         lblPrintStandard: "Standard (Study Notes)",
-        descPrintStandard: "Includes summary, purpose, skills, takeaways, reflections, coach feedback, and bouts (excludes full transcript).",
+        descPrintStandard: "Includes summary, purpose, skills, takeaways, reflections, coach feedback, and bouts (excludes full text).",
         lblPrintFull: "Full Archive",
-        descPrintFull: "Everything in Standard plus the complete voice transcript.",
+        descPrintFull: "Everything in Standard plus the complete transcript / note.",
         btnConfirmPrint: "Print / Save PDF",
         printGeneratedAt: "Printed: ",
         newSkillBadge: " ★New",
@@ -575,7 +724,7 @@
         folderBorderClass: "border-pink-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-pink-300 bg-[#FFF5F8] px-5 pt-2.5 pb-2.5 text-sm font-bold text-pink-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-pink-200 bg-pink-200/75 px-5 pt-2 pb-2 text-sm font-medium text-pink-900 hover:bg-pink-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
+        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
         detailBtnClass: "rounded-lg bg-pink-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-pink-800",
         statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3",
         cardClass: "rounded-xl border border-pink-200 bg-white/95 p-4 space-y-2.5 hover:border-pink-300",
@@ -592,7 +741,7 @@
         folderBorderClass: "border-teal-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-teal-300 bg-[#EFFBF9] px-5 pt-2.5 pb-2.5 text-sm font-bold text-teal-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-teal-200 bg-teal-200/75 px-5 pt-2 pb-2 text-sm font-medium text-teal-900 hover:bg-teal-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
+        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
         detailBtnClass: "rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800",
         statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-3",
         cardClass: "rounded-xl border border-teal-200 bg-white/95 p-4 space-y-2.5 hover:border-teal-300",
@@ -609,7 +758,7 @@
         folderBorderClass: "border-slate-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-slate-300 bg-white px-5 pt-2.5 pb-2.5 text-sm font-bold text-slate-900",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-slate-300 bg-slate-200/80 px-5 pt-2 pb-2 text-sm font-medium text-slate-600 hover:bg-slate-200",
-        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
+        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
         detailBtnClass: "rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800",
         statsSectionClass: "rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 space-y-3",
         cardClass: "rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 hover:border-slate-300",
@@ -737,9 +886,11 @@
     function renderStaticLabels() {
       const tr = t();
       document.getElementById("appTitle").textContent = tr.appTitle;
+      document.getElementById("openManualNoteBtn").textContent = tr.btnManualNote;
       document.getElementById("openManualBoutBtn").textContent = tr.btnManualBout;
       document.getElementById("openPrintBtn").textContent = tr.btnPrint;
       document.getElementById("refreshBtn").textContent = tr.refresh;
+      document.getElementById("subManualNoteBtn").textContent = tr.subManualNote;
       document.getElementById("langToggleBtn").textContent = currentLang === "zh" ? "Eng" : "中文";
       document.getElementById("searchInput").placeholder = tr.searchPlaceholder;
     }
@@ -808,10 +959,9 @@
     }
 
     function computeStatsClient(records) {
-      const cats = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
       const sessionCounts = { group: 0, private: 0, sparring: 0 };
       const catCount = {};
-      cats.forEach((c) => (catCount[c] = 0));
+      SKILL_CATEGORIES.forEach((c) => (catCount[c] = 0));
       let totalSkills = 0;
       records.forEach((r) => {
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
@@ -820,7 +970,7 @@
       return {
         totalSessions: records.length,
         sessionCounts,
-        skillCategoryStats: cats.map((c) => ({ category: c, count: catCount[c], percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0 })).sort((a, b) => b.count - a.count),
+        skillCategoryStats: SKILL_CATEGORIES.map((c) => ({ category: c, count: catCount[c], percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0 })).sort((a, b) => b.count - a.count),
       };
     }
 
@@ -1055,6 +1205,193 @@
       URL.revokeObjectURL(url);
     }
 
+    // --- 手動筆記（AI文字整理 + 直接填表） ---
+    function switchManualNoteTab(tab) {
+      manualNoteTab = tab;
+      const tr = t();
+      const aiBtn = document.getElementById("tabAiTextBtn");
+      const dirBtn = document.getElementById("tabDirectFormBtn");
+      const aiForm = document.getElementById("aiTextForm");
+      const dirForm = document.getElementById("directNoteForm");
+
+      aiBtn.className = tab === "ai" ? "rounded-lg bg-white py-2 text-indigo-700 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      dirBtn.className = tab === "direct" ? "rounded-lg bg-white py-2 text-slate-900 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      aiForm.classList.toggle("hidden", tab !== "ai");
+      dirForm.classList.toggle("hidden", tab !== "direct");
+
+      const sel = document.getElementById("noteType");
+      const prev = sel.value;
+      sel.innerHTML = (tab === "ai" ? `<option value="auto">${esc(tr.optAutoType)}</option>` : "") +
+        `<option value="private">${esc(tr.sessionPrivate)}</option>
+         <option value="group">${esc(tr.sessionGroup)}</option>
+         <option value="sparring">${esc(tr.sessionSparring)}</option>`;
+      if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+    }
+
+    function openManualNoteModal() {
+      const tr = t();
+      document.getElementById("manualNoteModalTitle").textContent = tr.manualNoteTitle;
+      document.getElementById("tabAiTextBtn").textContent = tr.tabAiText;
+      document.getElementById("tabDirectFormBtn").textContent = tr.tabDirectForm;
+      document.getElementById("lblNoteStudent").textContent = tr.lblNoteStudent;
+      document.getElementById("lblNoteDate").textContent = tr.lblNoteDate;
+      document.getElementById("lblNoteType").textContent = tr.lblNoteType;
+      document.getElementById("lblNoteText").textContent = tr.lblNoteText;
+      document.getElementById("noteRawText").placeholder = tr.noteTextPlaceholder;
+      document.getElementById("lblNoteAiYoutube").textContent = tr.lblNoteYoutube;
+      document.getElementById("btnCancelNoteAi").textContent = tr.cancel;
+      document.getElementById("btnSubmitAiText").textContent = tr.btnSubmitAiText;
+
+      document.getElementById("lblDirectSummary").textContent = tr.lblDirectSummary;
+      document.getElementById("lblDirectSkills").textContent = tr.lblDirectSkills;
+      document.getElementById("lblDirectKeyTakeaways").textContent = tr.lblDirectKeyTakeaways;
+      document.getElementById("lblDirectReflections").textContent = tr.lblDirectReflections;
+      document.getElementById("lblDirectFeedback").textContent = tr.lblDirectFeedback;
+      document.getElementById("lblDirectNextFocus").textContent = tr.lblDirectNextFocus;
+      document.getElementById("lblDirectYoutube").textContent = tr.lblNoteYoutube;
+      document.getElementById("lblDirectTranscript").textContent = tr.lblDirectTranscript;
+      document.getElementById("btnCancelNoteDirect").textContent = tr.cancel;
+      document.getElementById("btnSubmitDirectNote").textContent = tr.btnSubmitDirectNote;
+
+      document.getElementById("directSkillsBox").innerHTML = SKILL_CATEGORIES.map((cat) => `
+        <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 cursor-pointer">
+          <input type="checkbox" value="${esc(cat)}" class="rounded" />
+          <span>${esc(cat)}</span>
+        </label>`).join("");
+
+      document.getElementById("noteStudent").value = currentStudent;
+      document.getElementById("noteDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("noteRawText").value = "";
+      document.getElementById("noteAiYoutube").value = "";
+      document.getElementById("dirSummary").value = "";
+      document.getElementById("dirKeyTakeaways").value = "";
+      document.getElementById("dirReflections").value = "";
+      document.getElementById("dirFeedback").value = "";
+      document.getElementById("dirNextFocus").value = "";
+      document.getElementById("dirYoutube").value = "";
+      document.getElementById("dirTranscript").value = "";
+      document.getElementById("manualNoteAiError").classList.add("hidden");
+      document.getElementById("manualNoteDirectError").classList.add("hidden");
+
+      switchManualNoteTab("ai");
+      const m = document.getElementById("manualNoteModal");
+      m.classList.remove("hidden"); m.classList.add("flex");
+    }
+
+    function closeManualNoteModal() {
+      const m = document.getElementById("manualNoteModal");
+      m.classList.add("hidden"); m.classList.remove("flex");
+    }
+
+    async function submitAiTextNote(e) {
+      e.preventDefault();
+      const tr = t();
+      let secret = localStorage.getItem("fencing_api_secret") || "";
+      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
+
+      const btn = document.getElementById("btnSubmitAiText");
+      const errEl = document.getElementById("manualNoteAiError");
+      errEl.classList.add("hidden");
+      btn.disabled = true; btn.textContent = tr.analyzingText;
+
+      const student = document.getElementById("noteStudent").value.trim() || currentStudent;
+      const date = document.getElementById("noteDate").value;
+      const sessionType = document.getElementById("noteType").value;
+      const text = document.getElementById("noteRawText").value.trim();
+      const youtubeUrl = document.getElementById("noteAiYoutube").value.trim();
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "analyze_text",
+            secret,
+            student,
+            date,
+            session_type: sessionType,
+            youtube_url: youtubeUrl,
+            text,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Save failed"); }
+
+        allRecords = data.records || [data.record, ...allRecords];
+        if (data.students && data.students.length) studentList = data.students;
+        if (student && studentList.indexOf(student) !== -1) currentStudent = student;
+        closeManualNoteModal();
+        renderAll();
+        openDetail(data.record.id);
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = tr.btnSubmitAiText;
+      }
+    }
+
+    async function submitDirectNote(e) {
+      e.preventDefault();
+      const tr = t();
+      let secret = localStorage.getItem("fencing_api_secret") || "";
+      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
+
+      const btn = document.getElementById("btnSubmitDirectNote");
+      const errEl = document.getElementById("manualNoteDirectError");
+      errEl.classList.add("hidden");
+      btn.disabled = true; btn.textContent = tr.saving;
+
+      const selectedSkills = Array.from(document.querySelectorAll("#directSkillsBox input:checked")).map((cb) => ({
+        category: cb.value,
+        skill_name: cb.value,
+        is_new_skill: false,
+      }));
+
+      const noteData = {
+        student: document.getElementById("noteStudent").value.trim() || currentStudent,
+        date: document.getElementById("noteDate").value,
+        session_type: document.getElementById("noteType").value,
+        summary: document.getElementById("dirSummary").value.trim(),
+        skills_detected: selectedSkills,
+        key_takeaways: linesToArray(document.getElementById("dirKeyTakeaways").value),
+        student_reflections: linesToArray(document.getElementById("dirReflections").value),
+        coach_feedback: linesToArray(document.getElementById("dirFeedback").value),
+        next_focus: document.getElementById("dirNextFocus").value.trim(),
+        youtube_url: document.getElementById("dirYoutube").value.trim(),
+        raw_transcript: document.getElementById("dirTranscript").value.trim(),
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "create_manual_note",
+            secret,
+            noteData,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Save failed"); }
+
+        allRecords = data.records || [data.record, ...allRecords];
+        if (data.students && data.students.length) studentList = data.students;
+        if (noteData.student && studentList.indexOf(noteData.student) !== -1) currentStudent = noteData.student;
+        closeManualNoteModal();
+        renderAll();
+        openDetail(data.record.id);
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = tr.btnSubmitDirectNote;
+      }
+    }
+
+    // --- 列印功能 ---
     function openPrintModal() {
       const tr = t();
       document.getElementById("printModalTitle").textContent = tr.printTitle;
@@ -1119,6 +1456,7 @@
       setTimeout(() => window.print(), 100);
     }
 
+    // --- 手動單場對戰 ---
     function openManualBoutModal() {
       const tr = t();
       document.getElementById("manualModalTitle").textContent = tr.manualTitle;
@@ -1185,6 +1523,7 @@
       finally { saveBtn.disabled = false; saveBtn.textContent = tr.btnSaveManual; }
     }
 
+    // --- 修改筆記 ---
     function syncEditingBoutsFromDom() {
       editingBouts = Array.from(document.getElementById("editBoutsContainer").querySelectorAll("[data-bout-idx]")).map((row) => {
         const myVal = row.querySelector(".bout-my").value;
