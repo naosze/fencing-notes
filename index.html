@@ -3,47 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <script>
-    // 👇👇👇 只改呢一行！貼上你條 Google Apps Script /exec 網址 👇👇👇
-    let GAS_API_URL = "https://script.google.com/macros/s/AKfycbz6d6zLs181wNPmhNfN0VsLuF-fEY0mQsMfYlDvMOYBTo9bOzZ6e7HLvNkVEZImiZfw/exec";
-  </script>
   <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @media print {
-      body {
-        background: #ffffff !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        color: #111827 !important;
-      }
-      #appShell, #editModal, #manualBoutModal, #manualNoteModal, #printModal {
-        display: none !important;
-      }
-      #printArea {
-        display: block !important;
-        padding: 12px 16px !important;
-      }
-      .print-break-inside-avoid {
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
-    }
-  </style>
 </head>
 <body id="pageBody" class="min-h-screen bg-[#FCE7F3] px-3 py-6 text-slate-900 transition-colors duration-200">
-  <!-- 螢幕互動介面 -->
-  <div id="appShell" class="mx-auto max-w-4xl">
+  <!-- 螢幕操作主區（列印時自動隱藏） -->
+  <div id="appRoot" class="print:hidden mx-auto max-w-4xl">
+    <!-- 頂部工具列 -->
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
       <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="openManualNoteBtn" onclick="openManualNoteModal()" class="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700">
-          ✍️ 手動筆記
-        </button>
-        <button id="openManualBoutBtn" onclick="openManualBoutModal()" class="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700">
-          ➕ 新增對戰
-        </button>
-        <button id="openPrintBtn" onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="printOpenBtn" onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
           🖨️ 列印
         </button>
         <button id="langToggleBtn" onclick="toggleLanguage()" class="rounded-lg border border-slate-300 bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
@@ -55,28 +25,26 @@
       </div>
     </div>
 
-    <!-- 檔案夾分頁 Tabs：[ Hailey ] [ Hayden ] -->
-    <div id="folderTabs" class="flex items-end gap-1 pl-0"></div>
+    <!-- 檔案夾分頁 Tabs -->
+    <div id="folderTabs" class="flex flex-wrap items-end gap-1 pl-0"></div>
 
     <!-- 檔案夾主體 -->
-    <div
-      id="folderBody"
-      class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200"
-    >
+    <div id="folderBody" class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200">
+      <!-- 錄音上載 ＋ 手動／語音輸入 雙按鈕 -->
       <div class="space-y-2">
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <label id="uploadBtn" class="sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
-            <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
+            <span id="uploadBtnText">🎙️ 上載語音檔</span>
             <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
           </label>
-          <button id="subManualNoteBtn" onclick="openManualNoteModal()" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-white transition-colors">
-            ✍️ 手動輸入筆記
+          <button id="manualBtn" onclick="openManualModal('ai')" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+            <span id="manualBtnText">✍️ 手動／語音輸入筆記</span>
           </button>
         </div>
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
-      <!-- 統計總覽：個人課 / 團體課 / 實戰 -->
+      <!-- 統計看板：個人課 / 團體課 / 實戰 -->
       <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="statsTitle" class="text-xs font-bold text-slate-700"></h2>
@@ -86,9 +54,9 @@
         <div id="statsBars" class="space-y-1.5"></div>
       </section>
 
-      <!-- 子分頁切換 + 搜尋欄 -->
+      <!-- 視圖切換 ＋ 篩選搜尋欄 -->
       <div id="toolbarSection" class="flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex flex-wrap rounded-xl bg-white/80 p-1 ring-1 ring-slate-200/80 gap-0.5">
+        <div class="inline-flex flex-wrap rounded-xl bg-white/85 p-1 ring-1 ring-slate-200/80 gap-0.5">
           <button id="viewTableBtn" onclick="setViewMode('table')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">📋 筆記表格</button>
           <button id="viewCardsBtn" onclick="setViewMode('cards')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">🗂️ 詳細卡片</button>
           <button id="viewOpponentsBtn" onclick="setViewMode('opponents')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">⚔️ 對手戰績</button>
@@ -100,224 +68,19 @@
         </div>
       </div>
 
+      <!-- 單筆完整詳情頁 -->
       <div id="detailView" class="hidden space-y-4"></div>
+
+      <!-- 列表／表格／對手戰績主區 -->
       <div id="listView" class="space-y-3">
         <p class="py-6 text-center text-sm text-slate-500">正在載入紀錄...</p>
       </div>
     </div>
   </div>
 
-  <!-- 專屬列印排版區 -->
-  <div id="printArea" class="hidden mx-auto max-w-4xl bg-white text-slate-900"></div>
-
-  <!-- 手動新增筆記彈窗（AI 文字整理 ＋ 直接填表） -->
-  <div id="manualNoteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <h3 id="manualNoteModalTitle" class="text-base font-bold text-slate-900"></h3>
-        <button onclick="closeManualNoteModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
-      </div>
-
-      <!-- 模式切換 Tab -->
-      <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-        <button type="button" id="tabAiTextBtn" onclick="switchManualNoteTab('ai')" class="rounded-lg py-2 transition"></button>
-        <button type="button" id="tabDirectFormBtn" onclick="switchManualNoteTab('direct')" class="rounded-lg py-2 transition"></button>
-      </div>
-
-      <!-- 共用基本資料：學生、日期、堂類、YouTube -->
-      <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-        <div>
-          <label id="lblNoteStudent" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="noteStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <div>
-          <label id="lblNoteDate" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="noteDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <div>
-          <label id="lblNoteType" class="mb-1 block font-semibold text-slate-700"></label>
-          <select id="noteType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
-        </div>
-      </div>
-
-      <!-- 分頁 1：AI 整理文字 -->
-      <form id="aiTextForm" onsubmit="submitAiTextNote(event)" class="space-y-3 text-xs">
-        <div>
-          <label id="lblNoteText" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="noteRawText" rows="6" required class="w-full rounded-lg border border-slate-300 p-2.5 leading-relaxed"></textarea>
-        </div>
-        <div>
-          <label id="lblNoteAiYoutube" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="noteAiYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <p id="manualNoteAiError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
-        <div class="flex justify-end gap-2 pt-1">
-          <button type="button" id="btnCancelNoteAi" onclick="closeManualNoteModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-          <button type="submit" id="btnSubmitAiText" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"></button>
-        </div>
-      </form>
-
-      <!-- 分頁 2：直接填表儲存 -->
-      <form id="directNoteForm" onsubmit="submitDirectNote(event)" class="hidden space-y-3 text-xs">
-        <div>
-          <label id="lblDirectSummary" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="dirSummary" rows="2" required class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-        <div>
-          <label id="lblDirectSkills" class="mb-1.5 block font-semibold text-slate-700"></label>
-          <div id="directSkillsBox" class="flex flex-wrap gap-2"></div>
-        </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblDirectKeyTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="dirKeyTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-          <div>
-            <label id="lblDirectReflections" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="dirReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblDirectFeedback" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="dirFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-          <div>
-            <label id="lblDirectNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="dirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-        </div>
-        <div>
-          <label id="lblDirectYoutube" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="dirYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <div>
-          <label id="lblDirectTranscript" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="dirTranscript" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-        <p id="manualNoteDirectError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
-        <div class="flex justify-end gap-2 pt-1">
-          <button type="button" id="btnCancelNoteDirect" onclick="closeManualNoteModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-          <button type="submit" id="btnSubmitDirectNote" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 列印詳細程度選擇彈窗 -->
-  <div id="printModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
-        <h3 id="printModalTitle" class="text-base font-bold text-slate-900"></h3>
-        <button onclick="closePrintModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
-      </div>
-      <p id="printScopeDesc" class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"></p>
-      <div class="space-y-2 text-xs">
-        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
-          <input type="radio" name="printLevel" value="compact" class="mt-0.5" />
-          <div>
-            <div id="lblPrintCompact" class="font-bold text-slate-900"></div>
-            <div id="descPrintCompact" class="text-slate-500"></div>
-          </div>
-        </label>
-        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
-          <input type="radio" name="printLevel" value="standard" checked class="mt-0.5" />
-          <div>
-            <div id="lblPrintStandard" class="font-bold text-slate-900"></div>
-            <div id="descPrintStandard" class="text-slate-500"></div>
-          </div>
-        </label>
-        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 p-3 hover:bg-slate-50">
-          <input type="radio" name="printLevel" value="full" class="mt-0.5" />
-          <div>
-            <div id="lblPrintFull" class="font-bold text-slate-900"></div>
-            <div id="descPrintFull" class="text-slate-500"></div>
-          </div>
-        </label>
-      </div>
-      <div class="flex justify-end gap-2 pt-1">
-        <button onclick="closePrintModal()" id="btnCancelPrint" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700"></button>
-        <button onclick="executePrint()" id="btnConfirmPrint" class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"></button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 手動新增單場對戰彈窗 -->
-  <div id="manualBoutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <h3 id="manualModalTitle" class="text-base font-bold text-slate-900"></h3>
-        <button onclick="closeManualBoutModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
-      </div>
-      <form onsubmit="submitManualBout(event)" class="space-y-3 text-xs">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblManStudent" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblManDate" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-        </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblManOpponent" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manOpponent" list="knownOpponentsDatalist" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-            <datalist id="knownOpponentsDatalist"></datalist>
-          </div>
-          <div>
-            <label id="lblManEvent" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manEvent" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label id="lblManMyScore" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manMyScore" type="number" min="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblManOppScore" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="manOppScore" type="number" min="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblManLostCat" class="mb-1 block font-semibold text-slate-700"></label>
-            <select id="manLostCat" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
-              <option value="">-</option>
-              <option value="技術問題">技術問題</option>
-              <option value="距離時機">距離時機</option>
-              <option value="戰術判斷">戰術判斷</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label id="lblManWorked" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="manWorked" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-        <div>
-          <label id="lblManLostDetail" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="manLostDetail" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-        <div>
-          <label id="lblManStrategy" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="manStrategy" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-        <div>
-          <label id="lblManYoutube" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="manYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <p id="manualError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" id="btnCancelManual" onclick="closeManualBoutModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-          <button type="submit" id="btnSaveManual" class="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700"></button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 修改筆記彈窗 -->
-  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+  <!-- 1. 修改筆記彈窗 -->
+  <div id="editModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 id="editModalTitle" class="text-base font-bold text-slate-900"></h3>
         <button onclick="closeEditModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
@@ -347,15 +110,13 @@
           <label id="lblEditSummary" class="mb-1 block font-semibold text-slate-700"></label>
           <textarea id="editSummary" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
         </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblEditKeyTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="editKeyTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-          <div>
-            <label id="lblEditReflections" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="editReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
+        <div>
+          <label id="lblEditKeyTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editKeyTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblEditReflections" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="editReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
         </div>
         <div>
           <label id="lblEditFeedback" class="mb-1 block font-semibold text-slate-700"></label>
@@ -371,13 +132,6 @@
             <textarea id="editAiPrompt" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
           </div>
         </div>
-        <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2">
-          <div class="flex items-center justify-between">
-            <span id="lblEditBoutsHeader" class="font-bold text-amber-950"></span>
-            <button type="button" id="btnAddEditBout" onclick="addEditBoutRow()" class="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"></button>
-          </div>
-          <div id="editBoutsContainer" class="space-y-2"></div>
-        </div>
         <div>
           <label id="lblEditTranscript" class="mb-1 block font-semibold text-slate-700"></label>
           <textarea id="editTranscript" rows="4" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
@@ -391,13 +145,183 @@
     </div>
   </div>
 
-  <script>
+  <!-- 2. 手動／語音輸入學習筆記彈窗 -->
+  <div id="manualModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="manualModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeManualModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+
+      <!-- 模式切換分頁 -->
+      <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <button type="button" id="manualTabAiBtn" onclick="switchManualTab('ai')" class="rounded-lg py-2 transition"></button>
+        <button type="button" id="manualTabDirectBtn" onclick="switchManualTab('direct')" class="rounded-lg py-2 transition"></button>
+      </div>
+
+      <!-- 分頁 A：輸入文字／語音（AI 自動整理分類） -->
+      <form id="manualAiPanel" onsubmit="submitManualAiForm(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label id="lblMAiStudent" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="mAiStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblMAiDate" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="mAiDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblMAiType" class="mb-1 block font-semibold text-slate-700"></label>
+            <select id="mAiType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
+          </div>
+        </div>
+
+        <div>
+          <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <label id="lblMAiText" class="font-semibold text-slate-700"></label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" id="btnAiSpeech" onclick="toggleSpeechToText()" class="rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"></button>
+              <button type="button" id="btnAiRecord" onclick="toggleDirectAudioRecord()" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"></button>
+            </div>
+          </div>
+          <p id="mAiRecordStatus" class="hidden mb-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900"></p>
+          <textarea id="mAiText" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 leading-relaxed"></textarea>
+        </div>
+
+        <div>
+          <label id="lblMAiYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="mAiYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <p id="mAiError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnAiCancel" onclick="closeManualModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+          <button type="submit" id="btnAiSubmit" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"></button>
+        </div>
+      </form>
+
+      <!-- 分頁 B：直接填寫欄位（免經 AI，含實戰單場紀錄） -->
+      <form id="manualDirectPanel" onsubmit="submitManualDirectForm(event)" class="hidden space-y-3 text-xs">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label id="lblMDirStudent" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="mDirStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblMDirDate" class="mb-1 block font-semibold text-slate-700"></label>
+            <input id="mDirDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label id="lblMDirType" class="mb-1 block font-semibold text-slate-700"></label>
+            <select id="mDirType" onchange="toggleDirectSparringFields()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
+          </div>
+        </div>
+
+        <div>
+          <label id="lblMDirSummary" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="mDirSummary" rows="2" required class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+
+        <!-- 實戰對戰專屬欄 -->
+        <div id="mDirSparringBox" class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2.5">
+          <div id="lblMDirSparringHeader" class="font-bold text-amber-900"></div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div>
+              <label id="lblMDirOpponent" class="mb-1 block font-semibold text-slate-700"></label>
+              <input id="mDirOpponent" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label id="lblMDirScore" class="mb-1 block font-semibold text-slate-700"></label>
+              <input id="mDirScore" type="text" placeholder="3-4 / 5-2" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label id="lblMDirWorked" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirWorked" rows="2" class="w-full rounded-lg border border-slate-300 bg-white p-2"></textarea>
+          </div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div>
+              <label id="lblMDirLostCat" class="mb-1 block font-semibold text-slate-700"></label>
+              <select id="mDirLostCat" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label id="lblMDirLostDetail" class="mb-1 block font-semibold text-slate-700"></label>
+              <input id="mDirLostDetail" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label id="lblMDirStrategy" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirStrategy" rows="2" class="w-full rounded-lg border border-slate-300 bg-white p-2"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblMDirTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirTakeaways" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblMDirReflections" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirReflections" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblMDirFeedback" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblMDirNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="mDirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+
+        <div>
+          <label id="lblMDirYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="mDirYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <p id="mDirError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnDirCancel" onclick="closeManualModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+          <button type="submit" id="btnDirSubmit" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 列印設定彈窗 -->
+  <div id="printModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="printModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closePrintModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div>
+        <label id="lblPrintScope" class="mb-1 block font-semibold text-slate-700"></label>
+        <select id="printScope" class="w-full rounded-lg border border-slate-300 px-2.5 py-2"></select>
+      </div>
+      <div>
+        <label id="lblPrintLevel" class="mb-1 block font-semibold text-slate-700"></label>
+        <select id="printDetailLevel" class="w-full rounded-lg border border-slate-300 px-2.5 py-2"></select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCancelPrint" onclick="closePrintModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
+        <button type="button" id="btnRunPrint" onclick="runPrint()" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 專用列印輸出區（只在列印／轉存 PDF 時顯示） -->
+  <div id="printArea" class="hidden print:block bg-white p-6 text-slate-900"></div>
+
+<script>
+    // ⚠️ 請貼上你剛才驗證成功的 Google Apps Script /exec 網址
+    const GAS_API_URL = "https://script.google.com/macros/s/貼上你條真實ID/exec";
+
     const params = new URLSearchParams(window.location.search);
     const INITIAL_RECORD_ID = params.get("id") || "";
     const INITIAL_STUDENT = params.get("student") || "";
     const INITIAL_CODE = params.get("code") || "";
-
-    const SKILL_CATEGORIES = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
 
     let allRecords = [];
     let studentList = ["Hailey", "Hayden"];
@@ -409,18 +333,23 @@
     let searchQuery = "";
     let selectedOpponent = "";
     let currentDetailId = "";
-    let editingBouts = [];
-    let manualNoteTab = "ai";
+
+    // 語音轉文字與現場錄音狀態
+    let speechRec = null;
+    let isSpeechActive = false;
+    let mediaRec = null;
+    let mediaStream = null;
+    let mediaChunks = [];
+    let recordTimer = null;
+    let recordSeconds = 0;
 
     const I18N = {
       zh: {
         appTitle: "🤺 劍擊學習筆記",
+        printBtn: "🖨️ 列印",
         refresh: "🔄 重新整理",
-        btnManualNote: "✍️ 手動筆記",
-        btnManualBout: "➕ 新增對戰",
-        btnPrint: "🖨️ 列印",
-        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」`,
-        subManualNote: "✍️ 手動輸入文字筆記",
+        uploadBtn: (s) => `🎙️ 上載語音檔至「${s}」`,
+        manualBtn: "✍️ 手動／語音輸入筆記",
         uploading: (s) => `⏳ 正在為「${s}」分析錄音（約 5-15 秒）...`,
         addStudent: "+ 新增",
         addStudentPrompt: "請輸入新學生姓名：",
@@ -432,13 +361,14 @@
         sessionPrivate: "個人課",
         sessionGroup: "團體課",
         sessionSparring: "實戰",
+        sessionAuto: "自動判斷（由 AI 辨識）",
         allTypes: "全部類型",
         skillDistribution: "六大技術練習分佈",
         timesUnit: "次",
         viewTable: "📋 筆記表格",
         viewCards: "🗂️ 詳細卡片",
         viewOpponents: "⚔️ 對手戰績",
-        searchPlaceholder: "搜尋關鍵字、日期或對手...",
+        searchPlaceholder: "搜尋關鍵字、對手或日期...",
         colDate: "日期",
         colType: "類型",
         colNotes: "內容重點（含折疊全文）",
@@ -446,7 +376,7 @@
         colActions: "操作",
         expandTranscript: "展開完整錄音原文",
         noTranscript: "尚無逐字稿",
-        noReflection: "錄音未提及明確反思，以下為綜合重點：",
+        noReflection: "未提及明確反思，以下為綜合重點：",
         aiGuidePrefix: "助教引導：",
         btnVideo: "🎬 片",
         btnNoVideoTitle: "尚未連結 YouTube 影片，可按「修改」貼上連結",
@@ -454,124 +384,95 @@
         btnEdit: "修改",
         btnDelete: "刪除",
         backToList: (s) => `← 返回 ${s} 筆記列表`,
-        backToOpponents: "← 返回對手名單",
         whyToLearn: "💡 學習目的：",
         keyTakeaways: "📝 學習重點",
         studentReflections: "🪞 學生自我反思",
         coachFeedback: "🗣️ 教練指導建議",
         nextFocus: "⏭️ 下次練習焦點：",
-        boutsSectionTitle: "⚔️ 逐場對戰紀錄",
         sparringTitle: (o) => `⚔️ 實戰分析：${o}`,
         scoreLabel: "比數：",
-        whatWorked: "有效打法",
+        whatWorked: "有效戰術與得分點：",
         whyLost: (c) => `失分原因（${c}）：`,
-        nextBoutStrategy: "破局策略",
+        nextBoutStrategy: "下次對戰策略：",
         aiPromptTitle: "🎯 助教反思引導",
-        viewTranscript: "查看修正後完整語音／文字紀錄",
+        viewTranscript: "查看完整語音／筆記原文",
         downloadJson: "⬇️ 下載 JSON",
         driveFile: "📁 Google Drive 檔案",
         rawJson: "展開 Raw JSON",
         emptyList: (s) => `「${s}」尚無符合條件的筆記。`,
-        emptyOpponents: (s) => `「${s}」尚無對戰紀錄，可上載實戰錄音或按「➕ 新增對戰」建立。`,
-        oppSummaryStats: (total, w, l, rate) => `共 ${total} 場 ｜ ${w} 勝 ${l} 負 ｜ 勝率 ${rate}%`,
-        oppLatest: (d, s) => `最近交手：${d}（${s}）`,
-        oppPreBoutMemo: "⚡ 賽前 10 秒速讀備忘",
-        oppHistoryTitle: "📜 歷來對戰時間軸",
-        oppColScore: "比數",
-        oppColResult: "結果",
-        oppColWorked: "有效打法",
-        oppColLost: "失分檢討",
-        oppColStrategy: "破局策略",
-        oppViewSource: "查看筆記",
-        winBadge: "勝",
-        lossBadge: "負",
-        drawBadge: "平",
-        unknownBadge: "對戰",
         askSecretPrompt: "請輸入管理密碼（即 APP_API_SECRET）：",
         askDeletePass: (id) => `確定要刪除筆記 ${id} 嗎？此操作無法復原。\n請輸入刪除密碼：`,
         deleteSuccess: "已成功刪除筆記。",
         noVideoPrompt: "此筆記尚未加入影片連結。是否現在開啟「修改」以貼上 YouTube 連結？",
-        manualNoteTitle: "✍️ 手動輸入學習筆記",
-        tabAiText: "✨ 輸入文字（AI 自動整理分類）",
-        tabDirectForm: "📝 直接填寫欄位（免經 AI）",
-        lblNoteStudent: "學生姓名",
-        lblNoteDate: "課堂日期",
-        lblNoteType: "課堂類型",
-        optAutoType: "自動判斷（由 AI 辨識）",
-        lblNoteText: "課堂內容與筆記文字",
-        noteTextPlaceholder: "例如：今日個人課教練調整了出劍前肩膀過高的問題，練習了壓劍後繞劍（Disengage）刺擊。實戰對打陳梓喬 3 比 4 落敗，因為最後太急忘記觀察...",
-        lblNoteYoutube: "🎬 YouTube 影片連結（選填）",
-        btnSubmitAiText: "✨ AI 整理並儲存",
-        analyzingText: "⏳ AI 正在整理筆記...",
-        lblDirectSummary: "課堂摘要（必填）",
-        lblDirectSkills: "涉及技術分類（可多選）",
-        lblDirectKeyTakeaways: "內容重點（每行一項）",
-        lblDirectReflections: "學生反思（每行一項）",
-        lblDirectFeedback: "教練指導建議（每行一項）",
-        lblDirectNextFocus: "下次練習焦點",
-        lblDirectTranscript: "完整筆記備註（選填）",
-        btnSubmitDirectNote: "💾 直接儲存筆記",
-        editTitle: "✏️ 修改筆記與對戰明細",
+        editTitle: "✏️ 修改筆記與影片連結",
         lblDate: "日期",
         lblStudent: "學生姓名",
         lblType: "課堂類型",
         lblYoutube: "🎬 YouTube 影片連結",
-        youtubeHint: "提示：若設為 YouTube Private（私人），學生裝置必須登入獲授權的 YouTube 帳號；Unlisted（不公開）則任何裝置皆可直接觀看。",
+        youtubeHint: "提示：若設為 YouTube Private（私人），請確保學生裝置已登入獲授權的 YouTube 帳號；若設為 Unlisted（不公開）則任何裝置皆可直接觀看。",
         lblSummary: "課堂摘要",
         lblKeyTakeaways: "內容重點（每行一項）",
         lblReflections: "學生反思摘錄（每行一項）",
         lblFeedback: "教練指導建議（每行一項）",
         lblNextFocus: "下次練習焦點",
         lblAiPrompt: "助教反思引導",
-        lblTranscript: "語音／文字紀錄全文",
-        lblEditBoutsHeader: "⚔️ 逐場對戰明細（可修正對手姓名與比分）",
-        btnAddEditBout: "+ 新增一場對戰",
-        lblBoutOpp: "對手姓名",
-        lblBoutMy: "己方分",
-        lblBoutTheir: "對方分",
-        lblBoutWorked: "有效打法（用頓號或逗號分隔）",
-        lblBoutLostCat: "失分分類",
-        lblBoutLostDetail: "失分原因詳情",
-        lblBoutStrategy: "破局策略",
-        btnRemoveBout: "移除此場",
+        lblTranscript: "語音逐字稿全文",
         cancel: "取消",
         save: "儲存修改",
         saving: "儲存中...",
-        manualTitle: "➕ 手動新增單場對戰紀錄",
-        lblManStudent: "學生姓名",
-        lblManDate: "對戰日期",
-        lblManOpponent: "對手姓名",
-        lblManEvent: "場合／賽事備註（選填）",
-        lblManMyScore: "己方分數",
-        lblManOppScore: "對方分數",
-        lblManLostCat: "失分分類（如落敗）",
-        lblManWorked: "有效打法（每行一項）",
-        lblManLostDetail: "失分原因／檢討",
-        lblManStrategy: "下次破局策略",
-        lblManYoutube: "🎬 YouTube 影片連結（選填）",
-        btnSaveManual: "儲存對戰紀錄",
-        printTitle: "🖨️ 選擇列印詳細程度",
-        printScopeDetail: (id) => `列印範圍：單筆完整筆記（${id}）`,
-        printScopeOpponent: (o) => `列印範圍：對手戰績備忘錄（對戰 ${o}）`,
-        printScopeList: (n) => `列印範圍：目前篩選之筆記清單（共 ${n} 堂）`,
-        lblPrintCompact: "精簡版（場邊速覽）",
-        descPrintCompact: "只列印日期、類型、重點條列、比分與破局策略，節省紙張方便賽前速讀。",
-        lblPrintStandard: "標準版（完整學習筆記）",
-        descPrintStandard: "包含摘要、學習目的、技術分類、重點、學生反思、教練建議與對戰分析（不含全文）。",
-        lblPrintFull: "完整版（存檔全紀錄）",
-        descPrintFull: "包含標準版所有內容，並附上完整語音／文字紀錄全文。",
-        btnConfirmPrint: "立即列印 / 存成 PDF",
-        printGeneratedAt: "列印時間：",
         newSkillBadge: " ★新技術",
+        // 對手戰績系統
+        oppHeaderTitle: "⚔️ 對手實戰戰績資料庫",
+        oppAddBoutBtn: "+ 手動新增單場對戰",
+        oppEmpty: "此學生暫未有記錄對手姓名的實戰筆記。可按右上角「+ 手動新增單場對戰」，或上傳提及對手姓名的語音檔。",
+        oppAllOpponents: "全部對手總覽",
+        oppMeetings: (n) => `${n} 次對戰`,
+        oppLastDate: (d) => `最近：${d}`,
+        oppRecordTag: "該堂紀錄對手：",
+        // 手動／語音輸入彈窗
+        manualTitle: "✍️ 手動／語音輸入學習筆記",
+        manualTabAi: "✨ 文字／語音（AI 自動整理）",
+        manualTabDirect: "📝 直接填寫欄位（免經 AI）",
+        lblMAiText: "課堂內容與筆記文字（可打字或按右方語音）",
+        aiTextPlaceholder: "例如：今日個人課練習了壓劍後繞劍（Disengage）刺擊。實戰對打陳梓喬 3 比 4 落敗，因為最後太急忘記觀察...",
+        btnSpeechStart: "🎙️ 語音轉文字",
+        btnSpeechStop: "⏹️ 停止轉文字",
+        btnRecStart: "🔴 現場錄音送 AI",
+        btnRecStop: "⏹️ 停止並分析",
+        speechUnsupported: "此瀏覽器不支援即時語音轉文字，請改用「🔴 現場錄音送 AI」或手機鍵盤咪高峰。",
+        recUnsupported: "無法啟動咪高峰，請檢查瀏覽器麥克風權限。",
+        recRunning: (sec) => `🔴 現場錄音中（${sec} 秒）... 講完請按上方「停止並分析」`,
+        recUploading: "⏳ 正在上傳現場錄音交由 AI 聽聲分析...",
+        aiSubmit: "✨ AI 整理並儲存",
+        aiSubmitting: "⏳ AI 整理中...",
+        dirSparringHeader: "⚔️ 實戰對戰紀錄（可填寫重複對手以便日後追蹤）",
+        lblOpponent: "對手姓名（多位請用頓號「、」分隔）",
+        lblScore: "比數",
+        lblWorked: "有效戰術（每行一項）",
+        lblLostCat: "失分主因分類",
+        lblLostDetail: "失分具體細節",
+        lblStrategy: "下次對戰破局策略",
+        dirSubmit: "💾 直接儲存筆記",
+        dirSubmitting: "儲存中...",
+        lostCats: ["", "戰術判斷", "距離時機", "技術問題"],
+        // 列印設定
+        printTitle: "🖨️ 列印學習筆記",
+        lblPrintScope: "列印範圍",
+        lblPrintLevel: "詳細程度",
+        scopeCurrentList: (n) => `目前列表顯示的筆記（${n} 筆）`,
+        scopeSparringOnly: (n) => `僅實戰對戰筆記（${n} 筆）`,
+        scopeCurrentDetail: "目前開啟的單筆筆記",
+        levelCompact: "精簡版（摘要 ＋ 重點 ＋ 反思 ＋ 下次焦點）",
+        levelTactics: "實戰戰術版（對手、比數、有效招式、失分原因、對戰策略）",
+        levelFull: "完整版（包含所有技術標籤、教練建議與逐字稿）",
+        btnRunPrint: "🖨️ 立即列印 / 存為 PDF",
       },
       en: {
         appTitle: "🤺 Fencing Learning Notes",
+        printBtn: "🖨️ Print",
         refresh: "🔄 Refresh",
-        btnManualNote: "✍️ Add Note",
-        btnManualBout: "➕ Add Bout",
-        btnPrint: "🖨️ Print",
-        uploadBtn: (s) => `🎙️ Upload Voice Memo to ${s}`,
-        subManualNote: "✍️ Type Manual Note",
+        uploadBtn: (s) => `🎙️ Upload Audio for ${s}`,
+        manualBtn: "✍️ Manual / Voice Input",
         uploading: (s) => `⏳ Analyzing audio for ${s} (5-15s)...`,
         addStudent: "+ Add",
         addStudentPrompt: "Enter new student name:",
@@ -583,21 +484,22 @@
         sessionPrivate: "Private",
         sessionGroup: "Group",
         sessionSparring: "Sparring",
+        sessionAuto: "Auto Detect (AI)",
         allTypes: "All Types",
         skillDistribution: "6-Category Skill Breakdown",
         timesUnit: "x",
         viewTable: "📋 Notes Table",
         viewCards: "🗂️ Detail Cards",
         viewOpponents: "⚔️ Opponents",
-        searchPlaceholder: "Search keyword, date, opponent...",
+        searchPlaceholder: "Search keyword, opponent or date...",
         colDate: "Date",
         colType: "Type",
         colNotes: "Key Notes & Transcript",
         colReflection: "Student Reflection",
         colActions: "Actions",
-        expandTranscript: "Expand Full Text",
+        expandTranscript: "Expand Full Transcript",
         noTranscript: "No transcript available",
-        noReflection: "No explicit self-reflection; key takeaways:",
+        noReflection: "No explicit reflection in audio; key takeaways:",
         aiGuidePrefix: "Coach Prompt: ",
         btnVideo: "🎬 Video",
         btnNoVideoTitle: "No YouTube link yet. Click Edit to add.",
@@ -605,115 +507,85 @@
         btnEdit: "Edit",
         btnDelete: "Delete",
         backToList: (s) => `← Back to ${s}'s Notes`,
-        backToOpponents: "← Back to Opponents",
         whyToLearn: "💡 Purpose: ",
         keyTakeaways: "📝 Key Takeaways",
         studentReflections: "🪞 Student Self-Reflections",
         coachFeedback: "🗣️ Coach Feedback",
         nextFocus: "⏭️ Next Focus: ",
-        boutsSectionTitle: "⚔️ Bout-by-Bout Breakdown",
         sparringTitle: (o) => `⚔️ Bout Analysis: ${o}`,
         scoreLabel: "Score: ",
-        whatWorked: "What Worked",
+        whatWorked: "What Worked:",
         whyLost: (c) => `Why Lost (${c}): `,
-        nextBoutStrategy: "Counter Strategy",
+        nextBoutStrategy: "Next Bout Strategy: ",
         aiPromptTitle: "🎯 Reflection Prompt",
-        viewTranscript: "View Full Transcript / Note",
+        viewTranscript: "View Full Transcript",
         downloadJson: "⬇️ Download JSON",
         driveFile: "📁 Google Drive File",
         rawJson: "Show Raw JSON",
         emptyList: (s) => `No matching notes found for ${s}.`,
-        emptyOpponents: (s) => `No bout records for ${s} yet. Upload a sparring memo or click "+ Add Bout".`,
-        oppSummaryStats: (total, w, l, rate) => `${total} Bouts | ${w}W - ${l}L | Win Rate ${rate}%`,
-        oppLatest: (d, s) => `Latest: ${d} (${s})`,
-        oppPreBoutMemo: "⚡ 10-Second Pre-Bout Cheat Sheet",
-        oppHistoryTitle: "📜 Head-to-Head History",
-        oppColScore: "Score",
-        oppColResult: "Result",
-        oppColWorked: "What Worked",
-        oppColLost: "Why Lost / Review",
-        oppColStrategy: "Next Strategy",
-        oppViewSource: "Open Note",
-        winBadge: "W",
-        lossBadge: "L",
-        drawBadge: "D",
-        unknownBadge: "Bout",
         askSecretPrompt: "Enter admin passcode (APP_API_SECRET):",
         askDeletePass: (id) => `Delete note ${id}? This cannot be undone.\nEnter passcode to confirm:`,
         deleteSuccess: "Note deleted.",
         noVideoPrompt: "No YouTube link attached yet. Open Edit to add one now?",
-        manualNoteTitle: "✍️ Add Manual Note",
-        tabAiText: "✨ Paste/Type Text (AI Organizes)",
-        tabDirectForm: "📝 Fill Form Directly (No AI)",
-        lblNoteStudent: "Student",
-        lblNoteDate: "Date",
-        lblNoteType: "Session Type",
-        optAutoType: "Auto-detect (by AI)",
-        lblNoteText: "Session Notes / Text",
-        noteTextPlaceholder: "Type or paste what happened in class, coach feedback, or sparring results...",
-        lblNoteYoutube: "🎬 YouTube URL (optional)",
-        btnSubmitAiText: "✨ Organize with AI & Save",
-        analyzingText: "⏳ Organizing note...",
-        lblDirectSummary: "Summary (required)",
-        lblDirectSkills: "Skills Practiced (multi-select)",
-        lblDirectKeyTakeaways: "Key Takeaways (one per line)",
-        lblDirectReflections: "Student Reflections (one per line)",
-        lblDirectFeedback: "Coach Feedback (one per line)",
-        lblDirectNextFocus: "Next Focus",
-        lblDirectTranscript: "Full Note Details (optional)",
-        btnSubmitDirectNote: "💾 Save Note Directly",
-        editTitle: "✏️ Edit Note & Bouts",
+        editTitle: "✏️ Edit Note & Video Link",
         lblDate: "Date",
         lblStudent: "Student",
         lblType: "Session Type",
         lblYoutube: "🎬 YouTube Video URL",
-        youtubeHint: "Private YouTube links require the device to be signed into an authorized YouTube account. Unlisted links play on any device.",
+        youtubeHint: "Note: Private YouTube videos require the viewer's device to be signed into an authorized YouTube account. Unlisted links work directly on any device.",
         lblSummary: "Summary",
         lblKeyTakeaways: "Key Takeaways (one per line)",
         lblReflections: "Student Reflections (one per line)",
         lblFeedback: "Coach Feedback (one per line)",
         lblNextFocus: "Next Focus",
         lblAiPrompt: "Coach Reflection Prompt",
-        lblTranscript: "Full Transcript / Note",
-        lblEditBoutsHeader: "⚔️ Bout-by-Bout Details (Fix Opponent Name / Score)",
-        btnAddEditBout: "+ Add Bout",
-        lblBoutOpp: "Opponent Name",
-        lblBoutMy: "My Score",
-        lblBoutTheir: "Opp Score",
-        lblBoutWorked: "What Worked (comma-separated)",
-        lblBoutLostCat: "Loss Category",
-        lblBoutLostDetail: "Loss / Review Detail",
-        lblBoutStrategy: "Counter Strategy",
-        btnRemoveBout: "Remove",
+        lblTranscript: "Full Transcript",
         cancel: "Cancel",
         save: "Save Changes",
         saving: "Saving...",
-        manualTitle: "➕ Add Single Bout Record",
-        lblManStudent: "Student",
-        lblManDate: "Date",
-        lblManOpponent: "Opponent Name",
-        lblManEvent: "Event / Note (optional)",
-        lblManMyScore: "My Score",
-        lblManOppScore: "Opp Score",
-        lblManLostCat: "Loss Category",
-        lblManWorked: "What Worked (one per line)",
-        lblManLostDetail: "Why Lost / Review",
-        lblManStrategy: "Next Bout Strategy",
-        lblManYoutube: "🎬 YouTube URL (optional)",
-        btnSaveManual: "Save Bout",
-        printTitle: "🖨️ Choose Print Detail Level",
-        printScopeDetail: (id) => `Scope: Single Session Note (${id})`,
-        printScopeOpponent: (o) => `Scope: Opponent Scouting Report (vs ${o})`,
-        printScopeList: (n) => `Scope: Filtered Notes List (${n} sessions)`,
-        lblPrintCompact: "Compact (Ringside Cheat Sheet)",
-        descPrintCompact: "Date, type, key bullets, scores, and counter strategies only.",
-        lblPrintStandard: "Standard (Study Notes)",
-        descPrintStandard: "Includes summary, purpose, skills, takeaways, reflections, coach feedback, and bouts (excludes full text).",
-        lblPrintFull: "Full Archive",
-        descPrintFull: "Everything in Standard plus the complete transcript / note.",
-        btnConfirmPrint: "Print / Save PDF",
-        printGeneratedAt: "Printed: ",
         newSkillBadge: " ★New",
+        oppHeaderTitle: "⚔️ Opponent Matchup Tracker",
+        oppAddBoutBtn: "+ Add Single Bout",
+        oppEmpty: "No sparring notes with opponent names yet. Add a bout manually or upload a sparring voice memo.",
+        oppAllOpponents: "All Opponents",
+        oppMeetings: (n) => `${n} bouts`,
+        oppLastDate: (d) => `Last: ${d}`,
+        oppRecordTag: "Session Opponents: ",
+        manualTitle: "✍️ Manual / Voice Note Entry",
+        manualTabAi: "✨ Text / Voice (AI Organize)",
+        manualTabDirect: "📝 Direct Form (No AI)",
+        lblMAiText: "Session Notes (type or use voice buttons)",
+        aiTextPlaceholder: "e.g., Private lesson on disengage after blade press. Sparred against Chan Tsz Kiu, lost 3-4 due to rushing...",
+        btnSpeechStart: "🎙️ Dictate Text",
+        btnSpeechStop: "⏹️ Stop Dictating",
+        btnRecStart: "🔴 Record Audio to AI",
+        btnRecStop: "⏹️ Stop & Analyze",
+        speechUnsupported: "Live speech-to-text is not supported in this browser. Try 'Record Audio to AI' or keyboard dictation.",
+        recUnsupported: "Cannot access microphone. Please check browser permissions.",
+        recRunning: (sec) => `🔴 Recording (${sec}s)... Tap 'Stop & Analyze' when done`,
+        recUploading: "⏳ Uploading recorded audio to Gemini...",
+        aiSubmit: "✨ Analyze & Save",
+        aiSubmitting: "⏳ Analyzing...",
+        dirSparringHeader: "⚔️ Sparring Bout Details",
+        lblOpponent: "Opponent Name(s)",
+        lblScore: "Score",
+        lblWorked: "What Worked (one per line)",
+        lblLostCat: "Primary Loss Reason",
+        lblLostDetail: "Loss Detail",
+        lblStrategy: "Next Bout Strategy",
+        dirSubmit: "💾 Save Note Directly",
+        dirSubmitting: "Saving...",
+        lostCats: ["", "戰術判斷", "距離時機", "技術問題"],
+        printTitle: "🖨️ Print Learning Notes",
+        lblPrintScope: "Scope",
+        lblPrintLevel: "Detail Level",
+        scopeCurrentList: (n) => `Current Filtered List (${n} notes)`,
+        scopeSparringOnly: (n) => `Sparring Notes Only (${n} notes)`,
+        scopeCurrentDetail: "Currently Opened Note",
+        levelCompact: "Compact (Summary + Takeaways + Reflections + Next Focus)",
+        levelTactics: "Sparring Tactics (Opponent, Score, What Worked, Strategy)",
+        levelFull: "Complete (All skills, coach feedback & full transcript)",
+        btnRunPrint: "🖨️ Print / Save PDF",
       },
     };
 
@@ -724,7 +596,7 @@
         folderBorderClass: "border-pink-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-pink-300 bg-[#FFF5F8] px-5 pt-2.5 pb-2.5 text-sm font-bold text-pink-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-pink-200 bg-pink-200/75 px-5 pt-2 pb-2 text-sm font-medium text-pink-900 hover:bg-pink-200",
-        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
         detailBtnClass: "rounded-lg bg-pink-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-pink-800",
         statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3",
         cardClass: "rounded-xl border border-pink-200 bg-white/95 p-4 space-y-2.5 hover:border-pink-300",
@@ -741,7 +613,7 @@
         folderBorderClass: "border-teal-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-teal-300 bg-[#EFFBF9] px-5 pt-2.5 pb-2.5 text-sm font-bold text-teal-950",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-teal-200 bg-teal-200/75 px-5 pt-2 pb-2 text-sm font-medium text-teal-900 hover:bg-teal-200",
-        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
         detailBtnClass: "rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800",
         statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-3",
         cardClass: "rounded-xl border border-teal-200 bg-white/95 p-4 space-y-2.5 hover:border-teal-300",
@@ -758,7 +630,7 @@
         folderBorderClass: "border-slate-300",
         activeTabClass: "relative z-10 -mb-px rounded-t-xl border border-b-0 border-slate-300 bg-white px-5 pt-2.5 pb-2.5 text-sm font-bold text-slate-900",
         inactiveTabClass: "rounded-t-xl border border-b-0 border-slate-300 bg-slate-200/80 px-5 pt-2 pb-2 text-sm font-medium text-slate-600 hover:bg-slate-200",
-        uploadBtnClass: "sm:col-span-2 flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
+        uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
         detailBtnClass: "rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800",
         statsSectionClass: "rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 space-y-3",
         cardClass: "rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 hover:border-slate-300",
@@ -773,6 +645,25 @@
 
     function t() { return I18N[currentLang] || I18N.zh; }
     function getTheme(name) { return STUDENT_THEMES[name] || STUDENT_THEMES._default; }
+    function esc(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function escJs(str) {
+      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+    function isSafeHttpUrl(url) { return /^https?:\/\/.+/i.test(String(url || "").trim()); }
+    function linesToArray(text) { return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean); }
+    function todayStr() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }); }
+
+    function getOrPromptSecret() {
+      let secret = localStorage.getItem("fencing_api_secret") || "";
+      if (!secret) {
+        secret = prompt(t().askSecretPrompt) || "";
+        if (secret) localStorage.setItem("fencing_api_secret", secret);
+      }
+      return secret;
+    }
+
     function getSessionBadge(type) {
       const tr = t();
       const map = {
@@ -782,102 +673,28 @@
       };
       return map[type] || map.group;
     }
-    function esc(str) {
-      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function isSafeHttpUrl(url) { return /^https?:\/\/.+/i.test(String(url || "").trim()); }
-
-    function extractBoutsClient(rec) {
-      if (Array.isArray(rec.bouts) && rec.bouts.length > 0) {
-        return rec.bouts.map((b) => {
-          const myS = b.my_score !== undefined && b.my_score !== null && b.my_score !== "" ? Number(b.my_score) : null;
-          const oppS = b.opp_score !== undefined && b.opp_score !== null && b.opp_score !== "" ? Number(b.opp_score) : null;
-          let res = b.result || "U";
-          if (myS !== null && oppS !== null) res = myS > oppS ? "W" : myS < oppS ? "L" : "D";
-          return {
-            opponent_name: String(b.opponent_name || "").trim(),
-            my_score: myS,
-            opp_score: oppS,
-            result: res,
-            what_worked: Array.isArray(b.what_worked) ? b.what_worked : [],
-            why_lost_category: b.why_lost_category || null,
-            why_lost_detail: b.why_lost_detail || "",
-            next_bout_strategy: b.next_bout_strategy || "",
-            score_display: myS !== null && oppS !== null ? `${myS}-${oppS}` : "-",
-          };
-        });
-      }
-      const sp = rec.sparring_details;
-      if (rec.session_type !== "sparring" || !sp || !sp.opponent_name) return [];
-      const names = String(sp.opponent_name).split(/[、,，;；/]+/).map((s) => s.trim()).filter(Boolean);
-      const scoreSegments = String(sp.score || "").split(/[;；\n]+/);
-      return names.map((name) => {
-        const seg = scoreSegments.find((s) => s.indexOf(name) !== -1) || "";
-        const m = seg.match(/(\d+)\s*[-:比]\s*(\d+)/);
-        const myS = m ? Number(m[1]) : null;
-        const oppS = m ? Number(m[2]) : null;
-        let res = "U";
-        if (myS !== null && oppS !== null) res = myS > oppS ? "W" : myS < oppS ? "L" : "D";
-        else if (/勝|贏/.test(seg) && !/被反勝|落敗|輸/.test(seg)) res = "W";
-        else if (/敗|輸/.test(seg)) res = "L";
-        const matchedWorked = (sp.what_worked || []).filter((w) => w.indexOf(name) !== -1);
-        return {
-          opponent_name: name,
-          my_score: myS,
-          opp_score: oppS,
-          result: res,
-          what_worked: matchedWorked.length > 0 ? matchedWorked : sp.what_worked || [],
-          why_lost_category: (sp.why_lost && sp.why_lost.category) || null,
-          why_lost_detail: (sp.why_lost && sp.why_lost.detail) || "",
-          next_bout_strategy: sp.next_bout_strategy || "",
-          score_display: myS !== null && oppS !== null ? `${myS}-${oppS}` : seg.replace(name, "").replace(/[（）()]/g, "").trim() || "-",
-        };
-      });
-    }
-
-    function buildOpponentMap(records) {
-      const map = {};
-      records.forEach((rec) => {
-        extractBoutsClient(rec).forEach((b) => {
-          const name = b.opponent_name;
-          if (!name) return;
-          if (!map[name]) map[name] = { name, bouts: [], wins: 0, losses: 0, draws: 0 };
-          if (b.result === "W") map[name].wins += 1;
-          else if (b.result === "L") map[name].losses += 1;
-          else if (b.result === "D") map[name].draws += 1;
-          map[name].bouts.push(Object.assign({ date: rec.date, recordId: rec.id, youtube_url: rec.youtube_url || "" }, b));
-        });
-      });
-      return map;
-    }
-
-    function resultBadgeHtml(res) {
-      const tr = t();
-      if (res === "W") return `<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">${esc(tr.winBadge)}</span>`;
-      if (res === "L") return `<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">${esc(tr.lossBadge)}</span>`;
-      if (res === "D") return `<span class="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">${esc(tr.drawBadge)}</span>`;
-      return `<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">${esc(tr.unknownBadge)}</span>`;
-    }
 
     function toggleLanguage() {
       currentLang = currentLang === "zh" ? "en" : "zh";
       localStorage.setItem("fencing_ui_lang", currentLang);
       renderAll();
     }
+
     function setViewMode(mode) {
       currentView = mode;
-      selectedOpponent = "";
       localStorage.setItem("fencing_view_mode", mode);
       closeDetail();
       renderToolbar();
       renderList();
     }
+
     function setTypeFilter(type) {
       currentTypeFilter = currentTypeFilter === type ? "" : type;
       renderToolbar();
       renderStats();
       renderList();
     }
+
     function setSearchQuery(q) {
       searchQuery = q.trim().toLowerCase();
       renderList();
@@ -886,12 +703,10 @@
     function renderStaticLabels() {
       const tr = t();
       document.getElementById("appTitle").textContent = tr.appTitle;
-      document.getElementById("openManualNoteBtn").textContent = tr.btnManualNote;
-      document.getElementById("openManualBoutBtn").textContent = tr.btnManualBout;
-      document.getElementById("openPrintBtn").textContent = tr.btnPrint;
+      document.getElementById("printOpenBtn").textContent = tr.printBtn;
       document.getElementById("refreshBtn").textContent = tr.refresh;
-      document.getElementById("subManualNoteBtn").textContent = tr.subManualNote;
       document.getElementById("langToggleBtn").textContent = currentLang === "zh" ? "Eng" : "中文";
+      document.getElementById("manualBtnText").textContent = tr.manualBtn;
       document.getElementById("searchInput").placeholder = tr.searchPlaceholder;
     }
 
@@ -900,7 +715,8 @@
       const activeIdx = studentList.indexOf(currentStudent);
       const cornerClass = activeIdx === 0 ? "rounded-tl-none" : "rounded-tl-2xl";
       document.getElementById("pageBody").className = theme.bodyClass;
-      document.getElementById("folderBody").className = `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200`;
+      document.getElementById("folderBody").className =
+        `rounded-b-2xl rounded-tr-2xl ${cornerClass} border ${theme.folderBorderClass} ${theme.folderBgClass} p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200`;
       document.getElementById("uploadBtn").className = theme.uploadBtnClass;
     }
 
@@ -913,8 +729,8 @@
         const tabTheme = getTheme(name);
         const count = allRecords.filter((r) => (r.student || "未分類") === name).length;
         return isActive
-          ? `<button onclick="switchTab('${esc(name)}')" class="${tabTheme.activeTabClass}">${esc(name)} <span class="${tabTheme.badgeCountClass}">${count}</span></button>`
-          : `<button onclick="switchTab('${esc(name)}')" class="${tabTheme.inactiveTabClass}">${esc(name)} <span class="ml-1 text-[11px] opacity-75">${count}</span></button>`;
+          ? `<button onclick="switchTab('${escJs(name)}')" class="${tabTheme.activeTabClass}">${esc(name)}<span class="${tabTheme.badgeCountClass}">${count}</span></button>`
+          : `<button onclick="switchTab('${escJs(name)}')" class="${tabTheme.inactiveTabClass}">${esc(name)}<span class="ml-1 text-[11px] opacity-75">${count}</span></button>`;
       }).join("");
       const addBtn = isScopedLock ? "" : `<button onclick="promptAddStudent()" class="mb-1 ml-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white/60">${esc(tr.addStudent)}</button>`;
       tabsEl.innerHTML = tabButtons + addBtn;
@@ -924,23 +740,35 @@
     function renderToolbar() {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const tBtn = document.getElementById("viewTableBtn");
-      const cBtn = document.getElementById("viewCardsBtn");
-      const oBtn = document.getElementById("viewOpponentsBtn");
-      tBtn.textContent = tr.viewTable;
-      cBtn.textContent = tr.viewCards;
-      oBtn.textContent = tr.viewOpponents;
+      const btns = [
+        { id: "viewTableBtn", mode: "table", text: tr.viewTable },
+        { id: "viewCardsBtn", mode: "cards", text: tr.viewCards },
+        { id: "viewOpponentsBtn", mode: "opponents", text: tr.viewOpponents },
+      ];
       const inactiveCls = "rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900";
-      tBtn.className = currentView === "table" ? theme.activeViewBtnClass : inactiveCls;
-      cBtn.className = currentView === "cards" ? theme.activeViewBtnClass : inactiveCls;
-      oBtn.className = currentView === "opponents" ? theme.activeViewBtnClass : inactiveCls;
+      btns.forEach((b) => {
+        const el = document.getElementById(b.id);
+        el.textContent = b.text;
+        el.className = currentView === b.mode ? theme.activeViewBtnClass : inactiveCls;
+      });
       const sel = document.getElementById("typeFilterSelect");
-      sel.innerHTML = `<option value="">${esc(tr.allTypes)}</option><option value="private">${esc(tr.sessionPrivate)}</option><option value="group">${esc(tr.sessionGroup)}</option><option value="sparring">${esc(tr.sessionSparring)}</option>`;
+      sel.innerHTML = `
+        <option value="">${esc(tr.allTypes)}</option>
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
+      `;
       sel.value = currentTypeFilter;
-      sel.classList.toggle("hidden", currentView === "opponents");
     }
 
-    function switchTab(name) { currentStudent = name; currentTypeFilter = ""; selectedOpponent = ""; closeDetail(); renderAll(); }
+    function switchTab(name) {
+      currentStudent = name;
+      currentTypeFilter = "";
+      selectedOpponent = "";
+      closeDetail();
+      renderAll();
+    }
+
     function promptAddStudent() {
       const name = prompt(t().addStudentPrompt);
       if (!name || !name.trim()) return;
@@ -948,39 +776,59 @@
       if (studentList.indexOf(clean) === -1) studentList.push(clean);
       switchTab(clean);
     }
-    function getStudentRecords() { return allRecords.filter((r) => (r.student || "未分類") === currentStudent); }
+
+    function getStudentRecords() {
+      return allRecords.filter((r) => (r.student || "未分類") === currentStudent);
+    }
+
     function getDisplayedRecords() {
       return getStudentRecords().filter((r) => {
         if (currentTypeFilter && r.session_type !== currentTypeFilter) return false;
         if (!searchQuery) return true;
-        const boutText = extractBoutsClient(r).map((b) => `${b.opponent_name} ${b.score_display} ${b.next_bout_strategy}`).join(" ");
-        return [r.date, r.summary, r.raw_transcript, (r.key_takeaways || []).join(" "), (r.student_reflections || []).join(" "), r.ai_reflection_prompt, boutText].join(" ").toLowerCase().includes(searchQuery);
+        const opp = (r.sparring_details && r.sparring_details.opponent_name) || "";
+        const blob = [
+          r.date, r.summary, r.raw_transcript, opp,
+          (r.key_takeaways || []).join(" "),
+          (r.student_reflections || []).join(" "),
+          r.ai_reflection_prompt,
+        ].join(" ").toLowerCase();
+        return blob.includes(searchQuery);
       });
     }
 
     function computeStatsClient(records) {
+      const cats = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
       const sessionCounts = { group: 0, private: 0, sparring: 0 };
       const catCount = {};
-      SKILL_CATEGORIES.forEach((c) => (catCount[c] = 0));
+      cats.forEach((c) => (catCount[c] = 0));
       let totalSkills = 0;
       records.forEach((r) => {
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
-        (r.skills_detected || []).forEach((s) => { totalSkills += 1; if (catCount[s.category] !== undefined) catCount[s.category] += 1; });
+        (r.skills_detected || []).forEach((s) => {
+          totalSkills += 1;
+          if (catCount[s.category] !== undefined) catCount[s.category] += 1;
+        });
       });
       return {
         totalSessions: records.length,
         sessionCounts,
-        skillCategoryStats: SKILL_CATEGORIES.map((c) => ({ category: c, count: catCount[c], percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0 })).sort((a, b) => b.count - a.count),
+        skillCategoryStats: cats.map((c) => ({
+          category: c,
+          count: catCount[c],
+          percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0,
+        })).sort((a, b) => b.count - a.count),
       };
     }
 
     function renderStats() {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const list = getStudentRecords();
-      const stats = computeStatsClient(list);
+      const stats = computeStatsClient(getStudentRecords());
       const sec = document.getElementById("statsSection");
-      if (stats.totalSessions === 0) { sec.className = `hidden ${theme.statsSectionClass}`; return; }
+      if (stats.totalSessions === 0) {
+        sec.className = `hidden ${theme.statsSectionClass}`;
+        return;
+      }
       sec.className = theme.statsSectionClass;
       document.getElementById("statsTitle").textContent = tr.statsTitle(currentStudent, stats.totalSessions);
       const activeTypeLabel = currentTypeFilter ? getSessionBadge(currentTypeFilter).label : "";
@@ -1009,11 +857,14 @@
     function videoButtonHtml(rec) {
       const tr = t();
       if (isSafeHttpUrl(rec.youtube_url)) {
-        return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
+        return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
       }
-      return `<button onclick="handleMissingVideo('${esc(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
+      return `<button onclick="handleMissingVideo('${escJs(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
     }
-    function handleMissingVideo(id) { if (confirm(t().noVideoPrompt)) openEditModal(id); }
+
+    function handleMissingVideo(id) {
+      if (confirm(t().noVideoPrompt)) openEditModal(id);
+    }
 
     function renderTable(list) {
       const tr = t();
@@ -1029,7 +880,7 @@
             <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-slate-700">${esc(rec.date)}</td>
             <td class="whitespace-nowrap px-3 py-3"><span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span></td>
             <td class="min-w-[240px] px-3 py-3 text-xs text-slate-800 space-y-2">
-              <ul class="list-disc space-y-1 pl-4">${takeaways.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+              <ul class="list-disc space-y-1 pl-4">${takeaways.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
               <details class="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
                 <summary class="cursor-pointer text-[11px] font-medium text-slate-600">${esc(tr.expandTranscript)}</summary>
                 <p class="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">${esc(rec.raw_transcript || tr.noTranscript)}</p>
@@ -1037,20 +888,34 @@
             </td>
             <td class="min-w-[210px] px-3 py-3 text-xs text-slate-800 space-y-1.5">
               ${!hasReflections ? `<div class="text-[11px] italic text-slate-400">${esc(tr.noReflection)}</div>` : ""}
-              <ul class="list-disc space-y-1 pl-4">${reflectionItems.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+              <ul class="list-disc space-y-1 pl-4">${reflectionItems.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
               ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
             </td>
             <td class="whitespace-nowrap px-3 py-3">
               <div class="flex flex-col gap-1.5">
                 ${videoButtonHtml(rec)}
-                <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
-                <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-                <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
               </div>
             </td>
           </tr>`;
       }).join("");
-      return `<div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm"><table class="w-full min-w-[740px] border-collapse text-left"><thead><tr class="${theme.tableHeaderClass} text-xs font-bold"><th class="px-3 py-2.5">${esc(tr.colDate)}</th><th class="px-3 py-2.5">${esc(tr.colType)}</th><th class="px-3 py-2.5">${esc(tr.colNotes)}</th><th class="px-3 py-2.5">${esc(tr.colReflection)}</th><th class="px-3 py-2.5">${esc(tr.colActions)}</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+      return `
+        <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm">
+          <table class="w-full min-w-[740px] border-collapse text-left">
+            <thead>
+              <tr class="${theme.tableHeaderClass} text-xs font-bold">
+                <th class="px-3 py-2.5">${esc(tr.colDate)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colType)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colNotes)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colReflection)}</th>
+                <th class="px-3 py-2.5">${esc(tr.colActions)}</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
     }
 
     function renderCards(list) {
@@ -1062,86 +927,118 @@
         return `
           <article class="${theme.cardClass}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span><span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span></div>
+              <div class="flex items-center gap-2">
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
+                <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
+              </div>
               <div class="flex flex-wrap gap-1.5">
                 ${videoButtonHtml(rec)}
-                <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-                <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
-                <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
+                <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
               </div>
             </div>
             <p class="text-sm font-medium leading-relaxed text-slate-800">${esc(rec.summary)}</p>
             ${reflections.length > 0 ? `<div class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"><span class="font-semibold">${esc(tr.studentReflections)}：</span>${esc(reflections.join("；"))}</div>` : ""}
-            <div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>
+            ${rec.ai_reflection_prompt ? `<div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
           </article>`;
       }).join("");
     }
 
-    function openOpponentDetail(name) { selectedOpponent = name; renderList(); }
-    function closeOpponentDetail() { selectedOpponent = ""; renderList(); }
+    function splitOpponents(str) {
+      return String(str || "").split(/[、,，\/&＆]+/).map((s) => s.trim()).filter(Boolean);
+    }
+
+    function selectOpponent(name) {
+      selectedOpponent = selectedOpponent === name ? "" : name;
+      renderList();
+    }
 
     function renderOpponentsView() {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const oppMap = buildOpponentMap(getStudentRecords());
-      let oppList = Object.values(oppMap).sort((a, b) => b.bouts.length - a.bouts.length);
-      if (searchQuery && !selectedOpponent) oppList = oppList.filter((o) => o.name.toLowerCase().includes(searchQuery));
+      const sparringRecs = getStudentRecords().filter((r) => r.session_type === "sparring");
+      const oppMap = {};
+      sparringRecs.forEach((rec) => {
+        const oppRaw = rec.sparring_details && rec.sparring_details.opponent_name;
+        splitOpponents(oppRaw).forEach((name) => {
+          if (!oppMap[name]) oppMap[name] = [];
+          oppMap[name].push(rec);
+        });
+      });
 
-      if (selectedOpponent && oppMap[selectedOpponent]) {
-        const opp = oppMap[selectedOpponent];
-        const decided = opp.wins + opp.losses;
-        const rate = decided > 0 ? Math.round((opp.wins / decided) * 100) : 0;
-        const latest = opp.bouts[0];
-        const rowsHtml = opp.bouts.map((b) => `
-          <tr class="border-t ${theme.tableBorderClass} bg-white/90 align-top">
-            <td class="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-slate-700">${esc(b.date)}</td>
-            <td class="whitespace-nowrap px-3 py-2.5 text-xs font-bold text-slate-900">${esc(b.score_display)}</td>
-            <td class="whitespace-nowrap px-3 py-2.5">${resultBadgeHtml(b.result)}</td>
-            <td class="min-w-[160px] px-3 py-2.5 text-xs text-slate-700">${esc((b.what_worked || []).join("；") || "-")}</td>
-            <td class="min-w-[180px] px-3 py-2.5 text-xs text-slate-700">${b.why_lost_category ? `<span class="font-semibold text-rose-700">[${esc(b.why_lost_category)}] </span>` : ""}${esc(b.why_lost_detail || "-")}</td>
-            <td class="min-w-[180px] px-3 py-2.5 text-xs text-indigo-900 font-medium">${esc(b.next_bout_strategy || "-")}</td>
-            <td class="whitespace-nowrap px-3 py-2.5">
-              <div class="flex flex-col gap-1">
-                ${isSafeHttpUrl(b.youtube_url) ? `<a href="${esc(b.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-block rounded-lg bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>` : ""}
-                <button onclick="openDetail('${esc(b.recordId)}')" class="${theme.detailBtnClass}">${esc(tr.oppViewSource)}</button>
-                <button onclick="openEditModal('${esc(b.recordId)}')" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-              </div>
-            </td>
-          </tr>`).join("");
+      const oppNames = Object.keys(oppMap).filter((n) => !searchQuery || n.toLowerCase().includes(searchQuery))
+        .sort((a, b) => oppMap[b].length - oppMap[a].length);
 
-        return `
-          <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <button onclick="closeOpponentDetail()" class="text-sm font-semibold text-slate-700 hover:text-slate-950">${esc(tr.backToOpponents)}</button>
-              <span class="text-xs font-medium text-slate-500">${esc(tr.oppSummaryStats(opp.bouts.length, opp.wins, opp.losses, rate))}</span>
-            </div>
-            <div class="rounded-xl border border-amber-300 bg-amber-50/90 p-4 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base font-bold text-amber-950">⚔️ ${esc(currentStudent)} vs ${esc(opp.name)}</h3><span class="text-xs font-bold text-amber-900">${esc(tr.oppPreBoutMemo)}</span></div>
-              <p class="text-xs text-slate-800"><span class="font-bold text-emerald-700">${esc(tr.whatWorked)}：</span>${esc((latest.what_worked || []).join("；") || "-")}</p>
-              <p class="text-xs text-slate-800"><span class="font-bold text-indigo-700">${esc(tr.nextBoutStrategy)}：</span>${esc(latest.next_bout_strategy || "-")}</p>
-            </div>
-            <div class="space-y-2">
-              <h4 class="text-xs font-bold text-slate-700">${esc(tr.oppHistoryTitle)}</h4>
-              <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/75 shadow-sm"><table class="w-full min-w-[740px] border-collapse text-left"><thead><tr class="${theme.tableHeaderClass} text-xs font-bold"><th class="px-3 py-2">${esc(tr.colDate)}</th><th class="px-3 py-2">${esc(tr.oppColScore)}</th><th class="px-3 py-2">${esc(tr.oppColResult)}</th><th class="px-3 py-2">${esc(tr.oppColWorked)}</th><th class="px-3 py-2">${esc(tr.oppColLost)}</th><th class="px-3 py-2">${esc(tr.oppColStrategy)}</th><th class="px-3 py-2">${esc(tr.colActions)}</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
-            </div>
-          </div>`;
+      const headerBar = `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/85 p-3 ring-1 ring-slate-200">
+          <div class="text-xs font-bold text-slate-800">${esc(tr.oppHeaderTitle)}</div>
+          <button onclick="openManualModal('direct', 'sparring')" class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">${esc(tr.oppAddBoutBtn)}</button>
+        </div>`;
+
+      if (oppNames.length === 0) {
+        return headerBar + `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.oppEmpty)}</p>`;
       }
 
-      if (oppList.length === 0) return `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyOpponents(currentStudent))}</p>`;
-      return `<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">${oppList.map((opp) => {
-        const decided = opp.wins + opp.losses;
-        const rate = decided > 0 ? Math.round((opp.wins / decided) * 100) : 0;
-        const latest = opp.bouts[0];
-        return `<button onclick="openOpponentDetail('${esc(opp.name)}')" class="${theme.cardClass} text-left w-full transition hover:shadow-sm"><div class="flex items-center justify-between gap-2"><span class="text-base font-bold text-slate-900">🤺 ${esc(opp.name)}</span>${resultBadgeHtml(latest.result)}</div><div class="text-xs font-semibold text-slate-700">${esc(tr.oppSummaryStats(opp.bouts.length, opp.wins, opp.losses, rate))}</div><div class="text-xs text-slate-500">${esc(tr.oppLatest(latest.date, latest.score_display))}</div>${latest.next_bout_strategy ? `<div class="rounded-lg bg-indigo-50/90 p-2 text-[11px] text-indigo-950 line-clamp-2"><span class="font-semibold">${esc(tr.nextBoutStrategy)}：</span>${esc(latest.next_bout_strategy)}</div>` : ""}</button>`;
-      }).join("")}</div>`;
+      const pillsHtml = `
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="selectOpponent('')" class="rounded-full px-3 py-1 text-xs font-semibold ${!selectedOpponent ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300"}">${esc(tr.oppAllOpponents)} (${oppNames.length})</button>
+          ${oppNames.map((n) => `
+            <button onclick="selectOpponent('${escJs(n)}')" class="rounded-full px-3 py-1 text-xs font-semibold ${selectedOpponent === n ? "bg-amber-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-amber-50"}">
+              ${esc(n)} <span class="opacity-75">(${oppMap[n].length})</span>
+            </button>`).join("")}
+        </div>`;
+
+      const targetOpps = selectedOpponent && oppMap[selectedOpponent] ? [selectedOpponent] : oppNames;
+      const cardsHtml = targetOpps.map((name) => {
+        const recs = oppMap[name];
+        const historyHtml = recs.map((rec) => {
+          const sp = rec.sparring_details || {};
+          const lost = sp.why_lost || {};
+          return `
+            <div class="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-slate-800">${esc(rec.date)}${sp.score ? `｜${esc(sp.score)}` : ""}</span>
+                <div class="flex gap-1.5">
+                  ${videoButtonHtml(rec)}
+                  <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-500">${esc(tr.oppRecordTag)}${esc(sp.opponent_name || "-")}</div>
+              ${(sp.what_worked || []).length ? `<p class="text-emerald-800"><span class="font-semibold">${esc(tr.whatWorked)}</span> ${esc(sp.what_worked.join("；"))}</p>` : ""}
+              ${lost.detail ? `<p class="text-rose-800"><span class="font-semibold">${esc(tr.whyLost(lost.category || "-"))}</span>${esc(lost.detail)}</p>` : ""}
+              ${sp.next_bout_strategy ? `<p class="text-indigo-900"><span class="font-semibold">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy)}</p>` : ""}
+            </div>`;
+        }).join("");
+
+        return `
+          <div class="${theme.cardClass}">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
+              <div class="text-sm font-bold text-slate-900">🤺 ${esc(name)}</div>
+              <div class="flex items-center gap-2 text-xs text-slate-600">
+                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900">${esc(tr.oppMeetings(recs.length))}</span>
+                <span>${esc(tr.oppLastDate(recs[0].date))}</span>
+              </div>
+            </div>
+            <div class="space-y-2">${historyHtml}</div>
+          </div>`;
+      }).join("");
+
+      return headerBar + pillsHtml + cardsHtml;
     }
 
     function renderList() {
       const tr = t();
       const lv = document.getElementById("listView");
-      if (currentView === "opponents") { lv.innerHTML = renderOpponentsView(); return; }
+      if (currentView === "opponents") {
+        lv.innerHTML = renderOpponentsView();
+        return;
+      }
       const list = getDisplayedRecords();
-      if (list.length === 0) { lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyList(currentStudent))}</p>`; return; }
+      if (list.length === 0) {
+        lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyList(currentStudent))}</p>`;
+        return;
+      }
       lv.innerHTML = currentView === "table" ? renderTable(list) : renderCards(list);
     }
 
@@ -1149,14 +1046,29 @@
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
       currentDetailId = id;
-      if (rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) { currentStudent = rec.student; renderTabs(); renderToolbar(); renderStats(); }
+      if (rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) {
+        currentStudent = rec.student;
+        renderTabs(); renderToolbar(); renderStats();
+      }
       const tr = t();
       const theme = getTheme(currentStudent);
       const badge = getSessionBadge(rec.session_type);
-      const clean = Object.assign({}, rec); delete clean._driveUrl;
-      const skillsHtml = (rec.skills_detected || []).map((s) => `<span class="rounded-lg px-2.5 py-1 text-xs ${s.is_new_skill ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300" : "bg-white/90 text-slate-700 ring-1 ring-slate-200"}">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`).join("");
-      const bouts = extractBoutsClient(rec);
-      const boutsHtml = bouts.length > 0 ? `<div class="${theme.subCardClass} text-sm space-y-2.5"><div class="font-bold text-slate-900">${esc(tr.boutsSectionTitle)}</div><div class="space-y-2">${bouts.map((b) => `<div class="rounded-lg border border-slate-200 bg-white p-3 text-xs space-y-1"><div class="flex flex-wrap items-center justify-between gap-2"><span class="font-bold text-slate-900">vs ${esc(b.opponent_name)} (${esc(b.score_display)})</span>${resultBadgeHtml(b.result)}</div>${(b.what_worked || []).length > 0 ? `<p class="text-slate-700"><span class="font-semibold text-emerald-700">${esc(tr.whatWorked)}：</span>${esc(b.what_worked.join("；"))}</p>` : ""}${b.why_lost_detail ? `<p class="text-slate-700"><span class="font-semibold text-rose-700">${esc(tr.whyLost(b.why_lost_category || "-"))}</span>${esc(b.why_lost_detail)}</p>` : ""}${b.next_bout_strategy ? `<p class="text-slate-700"><span class="font-semibold text-indigo-700">${esc(tr.nextBoutStrategy)}：</span>${esc(b.next_bout_strategy)}</p>` : ""}</div>`).join("")}</div></div>` : "";
+      const clean = Object.assign({}, rec);
+      delete clean._driveUrl;
+
+      const skillsHtml = (rec.skills_detected || []).map((s) =>
+        `<span class="rounded-lg px-2.5 py-1 text-xs ${s.is_new_skill ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300" : "bg-white/90 text-slate-700 ring-1 ring-slate-200"}">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
+      ).join("");
+
+      const sp = rec.sparring_details || {};
+      const sparringHtml = rec.session_type === "sparring" && sp.opponent_name ? `
+        <div class="${theme.subCardClass} text-sm space-y-2">
+          <div class="font-bold text-slate-900">${esc(tr.sparringTitle(sp.opponent_name))}</div>
+          <p class="text-slate-700"><span class="font-medium">${esc(tr.scoreLabel)}</span>${esc(sp.score || "-")}</p>
+          ${(sp.what_worked || []).length > 0 ? `<div><span class="font-medium text-emerald-700">${esc(tr.whatWorked)}</span><ul class="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">${sp.what_worked.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+          <p class="text-slate-700"><span class="font-medium text-rose-700">${esc(tr.whyLost((sp.why_lost && sp.why_lost.category) || "-"))}</span>${esc((sp.why_lost && sp.why_lost.detail) || "-")}</p>
+          <p class="text-slate-700"><span class="font-medium text-indigo-700">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy || "-")}</p>
+        </div>` : "";
 
       document.getElementById("toolbarSection").classList.add("hidden");
       document.getElementById("listView").classList.add("hidden");
@@ -1165,24 +1077,50 @@
       dv.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
           <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
-          <div class="flex items-center gap-1.5">${videoButtonHtml(rec)}<button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button><button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button></div>
+          <div class="flex items-center gap-1.5">
+            ${videoButtonHtml(rec)}
+            <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+            <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+          </div>
         </div>
         <div class="space-y-4">
-          <div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span><span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span><span class="text-xs text-slate-400">${esc(rec.id)}</span></div>
-          <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
-          <div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70"><span class="font-semibold">${esc(tr.whyToLearn)}</span>${esc(rec.why_to_learn)}</div>
-          <div class="flex flex-wrap gap-1.5">${skillsHtml}</div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="${theme.subCardClass}"><div class="text-xs font-semibold text-slate-600">${esc(tr.keyTakeaways)}</div><ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${(rec.key_takeaways || []).map((k) => `<li>${esc(k)}</li>`).join("")}</ul></div>
-            <div class="${theme.subCardClass}"><div class="text-xs font-semibold text-slate-600">${esc(tr.studentReflections)}</div><ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.student_reflections && rec.student_reflections.length ? rec.student_reflections : ["-"])).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
+            <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
+            <span class="text-xs text-slate-400">${esc(rec.id)}</span>
           </div>
-          ${(rec.coach_feedback || []).length > 0 ? `<div class="${theme.subCardClass}"><div class="text-xs font-semibold text-slate-600">${esc(tr.coachFeedback)}</div><ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${rec.coach_feedback.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
-          <div class="rounded-xl bg-emerald-50/90 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200/70"><span class="font-semibold">${esc(tr.nextFocus)}</span>${esc(rec.next_focus)}</div>
-          ${boutsHtml}
-          <div class="rounded-xl bg-indigo-50/90 p-4 text-sm text-indigo-950 ring-1 ring-indigo-200/70"><div class="font-semibold">${esc(tr.aiPromptTitle)}</div><p class="mt-1 leading-relaxed">${esc(rec.ai_reflection_prompt)}</p></div>
-          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-sm"><summary class="cursor-pointer font-medium text-slate-700">${esc(tr.viewTranscript)}</summary><p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript)}</p></details>
-          <div class="flex flex-wrap gap-2"><button onclick="downloadJson('${esc(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.downloadJson)}</button>${rec._driveUrl ? `<a href="${esc(rec._driveUrl)}" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-white">${esc(tr.driveFile)}</a>` : ""}</div>
-          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-xs"><summary class="cursor-pointer font-medium text-slate-700">${esc(tr.rawJson)}</summary><pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-emerald-300">${esc(JSON.stringify(clean, null, 2))}</pre></details>
+          <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
+          ${rec.why_to_learn ? `<div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70"><span class="font-semibold">${esc(tr.whyToLearn)}</span>${esc(rec.why_to_learn)}</div>` : ""}
+          ${skillsHtml ? `<div class="flex flex-wrap gap-1.5">${skillsHtml}</div>` : ""}
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="${theme.subCardClass}">
+              <div class="text-xs font-semibold text-slate-600">${esc(tr.keyTakeaways)}</div>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.key_takeaways || []).length ? rec.key_takeaways : ["-"]).map((k) => `<li>${esc(k)}</li>`).join("")}</ul>
+            </div>
+            <div class="${theme.subCardClass}">
+              <div class="text-xs font-semibold text-slate-600">${esc(tr.studentReflections)}</div>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.student_reflections || []).length ? rec.student_reflections : ["-"]).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+            </div>
+          </div>
+          <div class="${theme.subCardClass}">
+            <div class="text-xs font-semibold text-slate-600">${esc(tr.coachFeedback)}</div>
+            <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.coach_feedback || []).length ? rec.coach_feedback : ["-"]).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+          </div>
+          ${rec.next_focus ? `<div class="rounded-xl bg-emerald-50/90 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200/70"><span class="font-semibold">${esc(tr.nextFocus)}</span>${esc(rec.next_focus)}</div>` : ""}
+          ${sparringHtml}
+          ${rec.ai_reflection_prompt ? `<div class="rounded-xl bg-indigo-50/90 p-4 text-sm text-indigo-950 ring-1 ring-indigo-200/70"><div class="font-semibold">${esc(tr.aiPromptTitle)}</div><p class="mt-1 leading-relaxed">${esc(rec.ai_reflection_prompt)}</p></div>` : ""}
+          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-sm">
+            <summary class="cursor-pointer font-medium text-slate-700">${esc(tr.viewTranscript)}</summary>
+            <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript || "-")}</p>
+          </details>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="downloadJson('${escJs(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.downloadJson)}</button>
+            ${rec._driveUrl ? `<a href="${esc(rec._driveUrl)}" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-white">${esc(tr.driveFile)}</a>` : ""}
+          </div>
+          <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-xs">
+            <summary class="cursor-pointer font-medium text-slate-700">${esc(tr.rawJson)}</summary>
+            <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-emerald-300">${esc(JSON.stringify(clean, null, 2))}</pre>
+          </details>
         </div>`;
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1197,374 +1135,18 @@
     function downloadJson(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
-      const clean = Object.assign({}, rec); delete clean._driveUrl;
+      const clean = Object.assign({}, rec);
+      delete clean._driveUrl;
       const blob = new Blob([JSON.stringify(clean, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = `${rec.student || "student"}_${rec.id}.json`; a.click();
+      a.href = url;
+      a.download = `${rec.student || "student"}_${rec.id}.json`;
+      a.click();
       URL.revokeObjectURL(url);
     }
 
-    // --- 手動筆記（AI文字整理 + 直接填表） ---
-    function switchManualNoteTab(tab) {
-      manualNoteTab = tab;
-      const tr = t();
-      const aiBtn = document.getElementById("tabAiTextBtn");
-      const dirBtn = document.getElementById("tabDirectFormBtn");
-      const aiForm = document.getElementById("aiTextForm");
-      const dirForm = document.getElementById("directNoteForm");
-
-      aiBtn.className = tab === "ai" ? "rounded-lg bg-white py-2 text-indigo-700 shadow-sm" : "rounded-lg py-2 text-slate-600";
-      dirBtn.className = tab === "direct" ? "rounded-lg bg-white py-2 text-slate-900 shadow-sm" : "rounded-lg py-2 text-slate-600";
-      aiForm.classList.toggle("hidden", tab !== "ai");
-      dirForm.classList.toggle("hidden", tab !== "direct");
-
-      const sel = document.getElementById("noteType");
-      const prev = sel.value;
-      sel.innerHTML = (tab === "ai" ? `<option value="auto">${esc(tr.optAutoType)}</option>` : "") +
-        `<option value="private">${esc(tr.sessionPrivate)}</option>
-         <option value="group">${esc(tr.sessionGroup)}</option>
-         <option value="sparring">${esc(tr.sessionSparring)}</option>`;
-      if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
-    }
-
-    function openManualNoteModal() {
-      const tr = t();
-      document.getElementById("manualNoteModalTitle").textContent = tr.manualNoteTitle;
-      document.getElementById("tabAiTextBtn").textContent = tr.tabAiText;
-      document.getElementById("tabDirectFormBtn").textContent = tr.tabDirectForm;
-      document.getElementById("lblNoteStudent").textContent = tr.lblNoteStudent;
-      document.getElementById("lblNoteDate").textContent = tr.lblNoteDate;
-      document.getElementById("lblNoteType").textContent = tr.lblNoteType;
-      document.getElementById("lblNoteText").textContent = tr.lblNoteText;
-      document.getElementById("noteRawText").placeholder = tr.noteTextPlaceholder;
-      document.getElementById("lblNoteAiYoutube").textContent = tr.lblNoteYoutube;
-      document.getElementById("btnCancelNoteAi").textContent = tr.cancel;
-      document.getElementById("btnSubmitAiText").textContent = tr.btnSubmitAiText;
-
-      document.getElementById("lblDirectSummary").textContent = tr.lblDirectSummary;
-      document.getElementById("lblDirectSkills").textContent = tr.lblDirectSkills;
-      document.getElementById("lblDirectKeyTakeaways").textContent = tr.lblDirectKeyTakeaways;
-      document.getElementById("lblDirectReflections").textContent = tr.lblDirectReflections;
-      document.getElementById("lblDirectFeedback").textContent = tr.lblDirectFeedback;
-      document.getElementById("lblDirectNextFocus").textContent = tr.lblDirectNextFocus;
-      document.getElementById("lblDirectYoutube").textContent = tr.lblNoteYoutube;
-      document.getElementById("lblDirectTranscript").textContent = tr.lblDirectTranscript;
-      document.getElementById("btnCancelNoteDirect").textContent = tr.cancel;
-      document.getElementById("btnSubmitDirectNote").textContent = tr.btnSubmitDirectNote;
-
-      document.getElementById("directSkillsBox").innerHTML = SKILL_CATEGORIES.map((cat) => `
-        <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 cursor-pointer">
-          <input type="checkbox" value="${esc(cat)}" class="rounded" />
-          <span>${esc(cat)}</span>
-        </label>`).join("");
-
-      document.getElementById("noteStudent").value = currentStudent;
-      document.getElementById("noteDate").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("noteRawText").value = "";
-      document.getElementById("noteAiYoutube").value = "";
-      document.getElementById("dirSummary").value = "";
-      document.getElementById("dirKeyTakeaways").value = "";
-      document.getElementById("dirReflections").value = "";
-      document.getElementById("dirFeedback").value = "";
-      document.getElementById("dirNextFocus").value = "";
-      document.getElementById("dirYoutube").value = "";
-      document.getElementById("dirTranscript").value = "";
-      document.getElementById("manualNoteAiError").classList.add("hidden");
-      document.getElementById("manualNoteDirectError").classList.add("hidden");
-
-      switchManualNoteTab("ai");
-      const m = document.getElementById("manualNoteModal");
-      m.classList.remove("hidden"); m.classList.add("flex");
-    }
-
-    function closeManualNoteModal() {
-      const m = document.getElementById("manualNoteModal");
-      m.classList.add("hidden"); m.classList.remove("flex");
-    }
-
-    async function submitAiTextNote(e) {
-      e.preventDefault();
-      const tr = t();
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
-
-      const btn = document.getElementById("btnSubmitAiText");
-      const errEl = document.getElementById("manualNoteAiError");
-      errEl.classList.add("hidden");
-      btn.disabled = true; btn.textContent = tr.analyzingText;
-
-      const student = document.getElementById("noteStudent").value.trim() || currentStudent;
-      const date = document.getElementById("noteDate").value;
-      const sessionType = document.getElementById("noteType").value;
-      const text = document.getElementById("noteRawText").value.trim();
-      const youtubeUrl = document.getElementById("noteAiYoutube").value.trim();
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "analyze_text",
-            secret,
-            student,
-            date,
-            session_type: sessionType,
-            youtube_url: youtubeUrl,
-            text,
-            viewStudent: INITIAL_STUDENT || "",
-            accessCode: INITIAL_CODE || secret,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Save failed"); }
-
-        allRecords = data.records || [data.record, ...allRecords];
-        if (data.students && data.students.length) studentList = data.students;
-        if (student && studentList.indexOf(student) !== -1) currentStudent = student;
-        closeManualNoteModal();
-        renderAll();
-        openDetail(data.record.id);
-      } catch (err) {
-        errEl.textContent = err.message || String(err);
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false; btn.textContent = tr.btnSubmitAiText;
-      }
-    }
-
-    async function submitDirectNote(e) {
-      e.preventDefault();
-      const tr = t();
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
-
-      const btn = document.getElementById("btnSubmitDirectNote");
-      const errEl = document.getElementById("manualNoteDirectError");
-      errEl.classList.add("hidden");
-      btn.disabled = true; btn.textContent = tr.saving;
-
-      const selectedSkills = Array.from(document.querySelectorAll("#directSkillsBox input:checked")).map((cb) => ({
-        category: cb.value,
-        skill_name: cb.value,
-        is_new_skill: false,
-      }));
-
-      const noteData = {
-        student: document.getElementById("noteStudent").value.trim() || currentStudent,
-        date: document.getElementById("noteDate").value,
-        session_type: document.getElementById("noteType").value,
-        summary: document.getElementById("dirSummary").value.trim(),
-        skills_detected: selectedSkills,
-        key_takeaways: linesToArray(document.getElementById("dirKeyTakeaways").value),
-        student_reflections: linesToArray(document.getElementById("dirReflections").value),
-        coach_feedback: linesToArray(document.getElementById("dirFeedback").value),
-        next_focus: document.getElementById("dirNextFocus").value.trim(),
-        youtube_url: document.getElementById("dirYoutube").value.trim(),
-        raw_transcript: document.getElementById("dirTranscript").value.trim(),
-      };
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "create_manual_note",
-            secret,
-            noteData,
-            viewStudent: INITIAL_STUDENT || "",
-            accessCode: INITIAL_CODE || secret,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Save failed"); }
-
-        allRecords = data.records || [data.record, ...allRecords];
-        if (data.students && data.students.length) studentList = data.students;
-        if (noteData.student && studentList.indexOf(noteData.student) !== -1) currentStudent = noteData.student;
-        closeManualNoteModal();
-        renderAll();
-        openDetail(data.record.id);
-      } catch (err) {
-        errEl.textContent = err.message || String(err);
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false; btn.textContent = tr.btnSubmitDirectNote;
-      }
-    }
-
-    // --- 列印功能 ---
-    function openPrintModal() {
-      const tr = t();
-      document.getElementById("printModalTitle").textContent = tr.printTitle;
-      document.getElementById("lblPrintCompact").textContent = tr.lblPrintCompact;
-      document.getElementById("descPrintCompact").textContent = tr.descPrintCompact;
-      document.getElementById("lblPrintStandard").textContent = tr.lblPrintStandard;
-      document.getElementById("descPrintStandard").textContent = tr.descPrintStandard;
-      document.getElementById("lblPrintFull").textContent = tr.lblPrintFull;
-      document.getElementById("descPrintFull").textContent = tr.descPrintFull;
-      document.getElementById("btnCancelPrint").textContent = tr.cancel;
-      document.getElementById("btnConfirmPrint").textContent = tr.btnConfirmPrint;
-      document.getElementById("printScopeDesc").textContent = currentDetailId
-        ? tr.printScopeDetail(currentDetailId)
-        : currentView === "opponents" && selectedOpponent
-        ? tr.printScopeOpponent(selectedOpponent)
-        : tr.printScopeList(getDisplayedRecords().length);
-      const modal = document.getElementById("printModal");
-      modal.classList.remove("hidden"); modal.classList.add("flex");
-    }
-    function closePrintModal() { const m = document.getElementById("printModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
-
-    function renderPrintBoutLine(b, level) {
-      const tr = t();
-      const resTxt = b.result === "W" ? tr.winBadge : b.result === "L" ? tr.lossBadge : b.result === "D" ? tr.drawBadge : tr.unknownBadge;
-      if (level === "compact") return `<li class="text-xs"><strong>${esc(b.opponent_name)}</strong> (${esc(b.score_display)} ${esc(resTxt)}) — ${esc(b.next_bout_strategy || "-")}</li>`;
-      return `<div class="border border-slate-300 rounded p-2 text-xs space-y-0.5 print-break-inside-avoid"><div><strong>vs ${esc(b.opponent_name)}</strong>｜${esc(tr.scoreLabel)}${esc(b.score_display)} (${esc(resTxt)})</div>${(b.what_worked || []).length > 0 ? `<div><strong>${esc(tr.whatWorked)}：</strong>${esc(b.what_worked.join("；"))}</div>` : ""}${b.why_lost_detail ? `<div><strong>${esc(tr.whyLost(b.why_lost_category || "-"))}</strong>${esc(b.why_lost_detail)}</div>` : ""}${b.next_bout_strategy ? `<div><strong>${esc(tr.nextBoutStrategy)}：</strong>${esc(b.next_bout_strategy)}</div>` : ""}</div>`;
-    }
-
-    function renderPrintRecordBlock(rec, level) {
-      const tr = t();
-      const badge = getSessionBadge(rec.session_type);
-      const bouts = extractBoutsClient(rec);
-      const reflections = rec.student_reflections || [];
-      if (level === "compact") {
-        const takeaways = (rec.key_takeaways || []).length > 0 ? rec.key_takeaways : [rec.summary];
-        return `<div class="border-b border-slate-300 py-2.5 space-y-1 print-break-inside-avoid"><div class="flex justify-between text-xs font-bold"><span>${esc(rec.date)} ｜ [${esc(badge.label)}] ${esc(rec.summary)}</span></div><ul class="list-disc pl-5 text-xs space-y-0.5">${takeaways.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>${bouts.length > 0 ? `<ul class="list-disc pl-5 space-y-0.5">${bouts.map((b) => renderPrintBoutLine(b, "compact")).join("")}</ul>` : ""}<div class="text-xs"><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</div></div>`;
-      }
-      return `<div class="border border-slate-400 rounded-lg p-3.5 mb-3 space-y-2 print-break-inside-avoid"><div class="flex justify-between border-b border-slate-200 pb-1.5 text-xs font-bold"><span>${esc(rec.date)} ｜ ${esc(badge.label)}</span><span class="text-slate-500">${esc(rec.id)}</span></div><div class="text-sm font-bold">${esc(rec.summary)}</div><div class="text-xs"><strong>${esc(tr.whyToLearn)}</strong>${esc(rec.why_to_learn)}</div>${(rec.skills_detected || []).length > 0 ? `<div class="text-xs text-slate-700">${rec.skills_detected.map((s) => `[${esc(s.category)}] ${esc(s.skill_name)}`).join(" ｜ ")}</div>` : ""}<div class="grid grid-cols-2 gap-3 text-xs"><div><div class="font-bold">${esc(tr.keyTakeaways)}</div><ul class="list-disc pl-4">${(rec.key_takeaways || []).map((k) => `<li>${esc(k)}</li>`).join("")}</ul></div><div><div class="font-bold">${esc(tr.studentReflections)}</div><ul class="list-disc pl-4">${(reflections.length ? reflections : ["-"]).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div></div>${(rec.coach_feedback || []).length > 0 ? `<div class="text-xs"><strong>${esc(tr.coachFeedback)}：</strong>${esc(rec.coach_feedback.join("；"))}</div>` : ""}<div class="text-xs"><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</div>${bouts.length > 0 ? `<div class="space-y-1.5">${bouts.map((b) => renderPrintBoutLine(b, level)).join("")}</div>` : ""}<div class="text-xs bg-slate-100 p-2 rounded"><strong>${esc(tr.aiPromptTitle)}：</strong>${esc(rec.ai_reflection_prompt)}</div>${level === "full" ? `<div class="border-t border-slate-200 pt-2 text-xs whitespace-pre-line"><strong>${esc(tr.lblTranscript)}：</strong>\n${esc(rec.raw_transcript)}</div>` : ""}</div>`;
-    }
-
-    function executePrint() {
-      const level = document.querySelector('input[name="printLevel"]:checked')?.value || "standard";
-      const tr = t();
-      const nowStr = new Date().toLocaleString();
-      const levelLabel = level === "compact" ? tr.lblPrintCompact : level === "full" ? tr.lblPrintFull : tr.lblPrintStandard;
-      let contentHtml = "";
-      if (currentDetailId) {
-        const rec = allRecords.find((r) => r.id === currentDetailId);
-        if (rec) contentHtml = renderPrintRecordBlock(rec, level);
-      } else if (currentView === "opponents" && selectedOpponent) {
-        const opp = buildOpponentMap(getStudentRecords())[selectedOpponent];
-        if (opp) {
-          const decided = opp.wins + opp.losses;
-          const rate = decided > 0 ? Math.round((opp.wins / decided) * 100) : 0;
-          contentHtml = `<div class="mb-3 border border-slate-400 rounded p-3 text-xs space-y-1"><div class="text-sm font-bold">${esc(currentStudent)} vs ${esc(opp.name)}</div><div>${esc(tr.oppSummaryStats(opp.bouts.length, opp.wins, opp.losses, rate))}</div></div><div class="space-y-2">${opp.bouts.map((b) => `<div class="border-b border-slate-300 py-2 text-xs space-y-0.5 print-break-inside-avoid"><div><strong>${esc(b.date)}</strong> ｜ ${esc(b.score_display)} ${resultBadgeHtml(b.result)}</div>${level !== "compact" && (b.what_worked || []).length > 0 ? `<div><strong>${esc(tr.whatWorked)}：</strong>${esc(b.what_worked.join("；"))}</div>` : ""}${level !== "compact" && b.why_lost_detail ? `<div><strong>${esc(tr.whyLost(b.why_lost_category || "-"))}</strong>${esc(b.why_lost_detail)}</div>` : ""}<div><strong>${esc(tr.nextBoutStrategy)}：</strong>${esc(b.next_bout_strategy || "-")}</div></div>`).join("")}</div>`;
-        }
-      } else {
-        contentHtml = getDisplayedRecords().map((r) => renderPrintRecordBlock(r, level)).join("");
-      }
-      document.getElementById("printArea").innerHTML = `<div class="border-b-2 border-slate-800 pb-2 mb-4 flex flex-wrap justify-between items-end"><div><h1 class="text-lg font-bold">${esc(tr.appTitle)} — ${esc(currentStudent)}</h1><div class="text-xs text-slate-600">${esc(levelLabel)}</div></div><div class="text-xs text-slate-500">${esc(tr.printGeneratedAt)}${esc(nowStr)}</div></div>${contentHtml || `<p class="text-sm text-slate-500">${esc(tr.emptyList(currentStudent))}</p>`}`;
-      closePrintModal();
-      setTimeout(() => window.print(), 100);
-    }
-
-    // --- 手動單場對戰 ---
-    function openManualBoutModal() {
-      const tr = t();
-      document.getElementById("manualModalTitle").textContent = tr.manualTitle;
-      document.getElementById("lblManStudent").textContent = tr.lblManStudent;
-      document.getElementById("lblManDate").textContent = tr.lblManDate;
-      document.getElementById("lblManOpponent").textContent = tr.lblManOpponent;
-      document.getElementById("lblManEvent").textContent = tr.lblManEvent;
-      document.getElementById("lblManMyScore").textContent = tr.lblManMyScore;
-      document.getElementById("lblManOppScore").textContent = tr.lblManOppScore;
-      document.getElementById("lblManLostCat").textContent = tr.lblManLostCat;
-      document.getElementById("lblManWorked").textContent = tr.lblManWorked;
-      document.getElementById("lblManLostDetail").textContent = tr.lblManLostDetail;
-      document.getElementById("lblManStrategy").textContent = tr.lblManStrategy;
-      document.getElementById("lblManYoutube").textContent = tr.lblManYoutube;
-      document.getElementById("btnCancelManual").textContent = tr.cancel;
-      document.getElementById("btnSaveManual").textContent = tr.btnSaveManual;
-      document.getElementById("manStudent").value = currentStudent;
-      document.getElementById("manDate").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("manOpponent").value = selectedOpponent || "";
-      document.getElementById("manEvent").value = "";
-      document.getElementById("manMyScore").value = "";
-      document.getElementById("manOppScore").value = "";
-      document.getElementById("manLostCat").value = "";
-      document.getElementById("manWorked").value = "";
-      document.getElementById("manLostDetail").value = "";
-      document.getElementById("manStrategy").value = "";
-      document.getElementById("manYoutube").value = "";
-      document.getElementById("manualError").classList.add("hidden");
-      document.getElementById("knownOpponentsDatalist").innerHTML = Object.keys(buildOpponentMap(getStudentRecords())).map((n) => `<option value="${esc(n)}"></option>`).join("");
-      const m = document.getElementById("manualBoutModal"); m.classList.remove("hidden"); m.classList.add("flex");
-    }
-    function closeManualBoutModal() { const m = document.getElementById("manualBoutModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
-
-    async function submitManualBout(e) {
-      e.preventDefault();
-      const tr = t();
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
-      const saveBtn = document.getElementById("btnSaveManual");
-      const errEl = document.getElementById("manualError");
-      errEl.classList.add("hidden"); saveBtn.disabled = true; saveBtn.textContent = tr.saving;
-      const boutData = {
-        student: document.getElementById("manStudent").value.trim(),
-        date: document.getElementById("manDate").value,
-        opponent_name: document.getElementById("manOpponent").value.trim(),
-        event_note: document.getElementById("manEvent").value.trim(),
-        my_score: document.getElementById("manMyScore").value,
-        opp_score: document.getElementById("manOppScore").value,
-        why_lost_category: document.getElementById("manLostCat").value || null,
-        what_worked: linesToArray(document.getElementById("manWorked").value),
-        why_lost_detail: document.getElementById("manLostDetail").value.trim(),
-        next_bout_strategy: document.getElementById("manStrategy").value.trim(),
-        youtube_url: document.getElementById("manYoutube").value.trim(),
-      };
-      try {
-        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "create_manual_bout", secret, boutData, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || secret }) });
-        const data = await res.json();
-        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Save failed"); }
-        allRecords = data.records || [data.record, ...allRecords];
-        if (data.students && data.students.length) studentList = data.students;
-        if (boutData.student && studentList.indexOf(boutData.student) !== -1) currentStudent = boutData.student;
-        closeManualBoutModal(); currentView = "opponents"; selectedOpponent = boutData.opponent_name; renderAll();
-      } catch (err) { errEl.textContent = err.message || String(err); errEl.classList.remove("hidden"); }
-      finally { saveBtn.disabled = false; saveBtn.textContent = tr.btnSaveManual; }
-    }
-
-    // --- 修改筆記 ---
-    function syncEditingBoutsFromDom() {
-      editingBouts = Array.from(document.getElementById("editBoutsContainer").querySelectorAll("[data-bout-idx]")).map((row) => {
-        const myVal = row.querySelector(".bout-my").value;
-        const oppVal = row.querySelector(".bout-their").value;
-        return {
-          opponent_name: row.querySelector(".bout-opp").value.trim(),
-          my_score: myVal === "" ? null : Number(myVal),
-          opp_score: oppVal === "" ? null : Number(oppVal),
-          what_worked: row.querySelector(".bout-worked").value.split(/[、,，;；]+/).map((s) => s.trim()).filter(Boolean),
-          why_lost_category: row.querySelector(".bout-lost-cat").value || null,
-          why_lost_detail: row.querySelector(".bout-lost-detail").value.trim() || null,
-          next_bout_strategy: row.querySelector(".bout-strategy").value.trim() || null,
-        };
-      });
-    }
-
-    function renderEditBoutsList() {
-      const tr = t();
-      const container = document.getElementById("editBoutsContainer");
-      if (editingBouts.length === 0) { container.innerHTML = `<p class="text-[11px] text-slate-500">-</p>`; return; }
-      container.innerHTML = editingBouts.map((b, idx) => `
-        <div data-bout-idx="${idx}" class="rounded-lg border border-amber-200 bg-white p-2.5 space-y-2">
-          <div class="flex items-center justify-between gap-2"><span class="font-bold text-slate-700">#${idx + 1}</span><button type="button" onclick="removeEditBoutRow(${idx})" class="text-[11px] font-medium text-rose-600 hover:underline">${esc(tr.btnRemoveBout)}</button></div>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
-            <div class="sm:col-span-2"><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutOpp)}</label><input type="text" value="${esc(b.opponent_name)}" class="bout-opp w-full rounded border border-slate-300 px-2 py-1" /></div>
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutMy)}</label><input type="number" min="0" value="${b.my_score !== null && b.my_score !== undefined ? b.my_score : ""}" class="bout-my w-full rounded border border-slate-300 px-2 py-1" /></div>
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutTheir)}</label><input type="number" min="0" value="${b.opp_score !== null && b.opp_score !== undefined ? b.opp_score : ""}" class="bout-their w-full rounded border border-slate-300 px-2 py-1" /></div>
-          </div>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutWorked)}</label><input type="text" value="${esc((b.what_worked || []).join("、"))}" class="bout-worked w-full rounded border border-slate-300 px-2 py-1" /></div>
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutLostCat)}</label><select class="bout-lost-cat w-full rounded border border-slate-300 px-2 py-1"><option value="" ${!b.why_lost_category ? "selected" : ""}>-</option><option value="技術問題" ${b.why_lost_category === "技術問題" ? "selected" : ""}>技術問題</option><option value="距離時機" ${b.why_lost_category === "距離時機" ? "selected" : ""}>距離時機</option><option value="戰術判斷" ${b.why_lost_category === "戰術判斷" ? "selected" : ""}>戰術判斷</option></select></div>
-          </div>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutLostDetail)}</label><input type="text" value="${esc(b.why_lost_detail || "")}" class="bout-lost-detail w-full rounded border border-slate-300 px-2 py-1" /></div>
-            <div><label class="block text-[11px] text-slate-600">${esc(tr.lblBoutStrategy)}</label><input type="text" value="${esc(b.next_bout_strategy || "")}" class="bout-strategy w-full rounded border border-slate-300 px-2 py-1" /></div>
-          </div>
-        </div>`).join("");
-    }
-    function addEditBoutRow() { syncEditingBoutsFromDom(); editingBouts.push({ opponent_name: "", my_score: null, opp_score: null, what_worked: [], why_lost_category: null, why_lost_detail: "", next_bout_strategy: "" }); renderEditBoutsList(); }
-    function removeEditBoutRow(idx) { syncEditingBoutsFromDom(); editingBouts.splice(idx, 1); renderEditBoutsList(); }
-
+    // ========== 修改與刪除 ==========
     function openEditModal(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
@@ -1582,11 +1164,12 @@
       document.getElementById("lblEditNextFocus").textContent = tr.lblNextFocus;
       document.getElementById("lblEditAiPrompt").textContent = tr.lblAiPrompt;
       document.getElementById("lblEditTranscript").textContent = tr.lblTranscript;
-      document.getElementById("lblEditBoutsHeader").textContent = tr.lblEditBoutsHeader;
-      document.getElementById("btnAddEditBout").textContent = tr.btnAddEditBout;
       document.getElementById("btnCancelEdit").textContent = tr.cancel;
       document.getElementById("btnSaveEdit").textContent = tr.save;
-      document.getElementById("editType").innerHTML = `<option value="private">${esc(tr.sessionPrivate)}</option><option value="group">${esc(tr.sessionGroup)}</option><option value="sparring">${esc(tr.sessionSparring)}</option>`;
+      document.getElementById("editType").innerHTML = `
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>
+        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
       document.getElementById("editId").value = rec.id;
       document.getElementById("editDate").value = rec.date || "";
       document.getElementById("editStudent").value = rec.student || currentStudent;
@@ -1600,23 +1183,25 @@
       document.getElementById("editAiPrompt").value = rec.ai_reflection_prompt || "";
       document.getElementById("editTranscript").value = rec.raw_transcript || "";
       document.getElementById("editError").classList.add("hidden");
-      editingBouts = extractBoutsClient(rec);
-      renderEditBoutsList();
-      const m = document.getElementById("editModal"); m.classList.remove("hidden"); m.classList.add("flex");
+      const m = document.getElementById("editModal");
+      m.classList.remove("hidden"); m.classList.add("flex");
     }
-    function closeEditModal() { const m = document.getElementById("editModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
-    function linesToArray(text) { return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean); }
+
+    function closeEditModal() {
+      const m = document.getElementById("editModal");
+      m.classList.add("hidden"); m.classList.remove("flex");
+    }
 
     async function submitEditForm(e) {
       e.preventDefault();
       const tr = t();
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) return; localStorage.setItem("fencing_api_secret", secret); }
-      syncEditingBoutsFromDom();
-      const cleanBouts = editingBouts.filter((b) => b.opponent_name);
+      const secret = getOrPromptSecret();
+      if (!secret) return;
       const saveBtn = document.getElementById("btnSaveEdit");
       const errEl = document.getElementById("editError");
-      errEl.classList.add("hidden"); saveBtn.disabled = true; saveBtn.textContent = tr.saving;
+      errEl.classList.add("hidden");
+      saveBtn.disabled = true; saveBtn.textContent = tr.saving;
+
       const id = document.getElementById("editId").value;
       const updates = {
         date: document.getElementById("editDate").value,
@@ -1630,19 +1215,28 @@
         next_focus: document.getElementById("editNextFocus").value.trim(),
         ai_reflection_prompt: document.getElementById("editAiPrompt").value.trim(),
         raw_transcript: document.getElementById("editTranscript").value.trim(),
-        bouts: cleanBouts,
       };
       try {
-        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "update", secret, id, updates, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || secret }) });
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "update", secret, id, updates, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || secret }),
+        });
         const data = await res.json();
-        if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "Update failed"); }
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "Update failed");
+        }
         allRecords = data.records || allRecords;
         if (data.students && data.students.length) studentList = data.students;
         if (updates.student && studentList.indexOf(updates.student) !== -1) currentStudent = updates.student;
-        closeEditModal(); renderAll();
-        if (currentDetailId) openDetail(id);
-      } catch (err) { errEl.textContent = err.message || String(err); errEl.classList.remove("hidden"); }
-      finally { saveBtn.disabled = false; saveBtn.textContent = tr.save; }
+        closeEditModal();
+        renderAll();
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        saveBtn.disabled = false; saveBtn.textContent = tr.save;
+      }
     }
 
     async function deleteRecord(id) {
@@ -1652,63 +1246,498 @@
       const errBox = document.getElementById("errorBox");
       errBox.classList.add("hidden");
       try {
-        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "delete", secret: pass, id, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || pass }) });
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "delete", secret: pass, id, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || pass }),
+        });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Delete failed");
         allRecords = data.records || allRecords.filter((r) => r.id !== id);
         if (data.students && data.students.length) studentList = data.students;
-        closeDetail(); renderAll(); alert(tr.deleteSuccess);
-      } catch (err) { errBox.textContent = err.message || String(err); errBox.classList.remove("hidden"); }
+        closeDetail();
+        renderAll();
+        alert(tr.deleteSuccess);
+      } catch (err) {
+        errBox.textContent = err.message || String(err);
+        errBox.classList.remove("hidden");
+      }
     }
 
-    function renderAll() {
-      renderStaticLabels(); renderTabs(); renderToolbar(); renderStats();
-      if (currentDetailId) openDetail(currentDetailId); else renderList();
+    // ========== 手動／語音輸入筆記 ==========
+    function openManualModal(tab = "ai", preselectedType = "") {
+      const tr = t();
+      document.getElementById("manualModalTitle").textContent = tr.manualTitle;
+      document.getElementById("manualTabAiBtn").textContent = tr.manualTabAi;
+      document.getElementById("manualTabDirectBtn").textContent = tr.manualTabDirect;
+
+      document.getElementById("lblMAiStudent").textContent = tr.lblStudent;
+      document.getElementById("lblMAiDate").textContent = tr.lblDate;
+      document.getElementById("lblMAiType").textContent = tr.lblType;
+      document.getElementById("lblMAiText").textContent = tr.lblMAiText;
+      document.getElementById("mAiText").placeholder = tr.aiTextPlaceholder;
+      document.getElementById("lblMAiYoutube").textContent = tr.lblYoutube;
+      document.getElementById("btnAiSpeech").textContent = tr.btnSpeechStart;
+      document.getElementById("btnAiRecord").textContent = tr.btnRecStart;
+      document.getElementById("btnAiCancel").textContent = tr.cancel;
+      document.getElementById("btnAiSubmit").textContent = tr.aiSubmit;
+
+      document.getElementById("mAiType").innerHTML = `
+        <option value="auto">${esc(tr.sessionAuto)}</option>
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>
+        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
+      document.getElementById("mAiStudent").value = currentStudent;
+      document.getElementById("mAiDate").value = todayStr();
+      document.getElementById("mAiText").value = "";
+      document.getElementById("mAiYoutube").value = "";
+      document.getElementById("mAiError").classList.add("hidden");
+      document.getElementById("mAiRecordStatus").classList.add("hidden");
+
+      document.getElementById("lblMDirStudent").textContent = tr.lblStudent;
+      document.getElementById("lblMDirDate").textContent = tr.lblDate;
+      document.getElementById("lblMDirType").textContent = tr.lblType;
+      document.getElementById("lblMDirSummary").textContent = tr.lblSummary;
+      document.getElementById("lblMDirSparringHeader").textContent = tr.dirSparringHeader;
+      document.getElementById("lblMDirOpponent").textContent = tr.lblOpponent;
+      document.getElementById("lblMDirScore").textContent = tr.lblScore;
+      document.getElementById("lblMDirWorked").textContent = tr.lblWorked;
+      document.getElementById("lblMDirLostCat").textContent = tr.lblLostCat;
+      document.getElementById("lblMDirLostDetail").textContent = tr.lblLostDetail;
+      document.getElementById("lblMDirStrategy").textContent = tr.lblStrategy;
+      document.getElementById("lblMDirTakeaways").textContent = tr.lblKeyTakeaways;
+      document.getElementById("lblMDirReflections").textContent = tr.lblReflections;
+      document.getElementById("lblMDirFeedback").textContent = tr.lblFeedback;
+      document.getElementById("lblMDirNextFocus").textContent = tr.lblNextFocus;
+      document.getElementById("lblMDirYoutube").textContent = tr.lblYoutube;
+      document.getElementById("btnDirCancel").textContent = tr.cancel;
+      document.getElementById("btnDirSubmit").textContent = tr.dirSubmit;
+
+      document.getElementById("mDirType").innerHTML = `
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
+        <option value="private">${esc(tr.sessionPrivate)}</option>
+        <option value="group">${esc(tr.sessionGroup)}</option>`;
+      document.getElementById("mDirLostCat").innerHTML = tr.lostCats.map((c) => `<option value="${esc(c)}">${esc(c || "-")}</option>`).join("");
+      document.getElementById("mDirStudent").value = currentStudent;
+      document.getElementById("mDirDate").value = todayStr();
+      document.getElementById("mDirType").value = preselectedType || "sparring";
+      ["mDirSummary", "mDirOpponent", "mDirScore", "mDirWorked", "mDirLostDetail", "mDirStrategy", "mDirTakeaways", "mDirReflections", "mDirFeedback", "mDirNextFocus", "mDirYoutube"].forEach((id) => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("mDirError").classList.add("hidden");
+      toggleDirectSparringFields();
+
+      switchManualTab(tab);
+      const modal = document.getElementById("manualModal");
+      modal.classList.remove("hidden"); modal.classList.add("flex");
     }
 
-    function saveManualGasUrl() {
-      const val = document.getElementById("manualGasUrlInput").value.trim();
-      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(val)) {
-        alert("請輸入正確的 /exec 網址");
+    function closeManualModal() {
+      stopSpeechAndMedia();
+      const modal = document.getElementById("manualModal");
+      modal.classList.add("hidden"); modal.classList.remove("flex");
+    }
+
+    function switchManualTab(tab) {
+      const aiBtn = document.getElementById("manualTabAiBtn");
+      const dirBtn = document.getElementById("manualTabDirectBtn");
+      const aiPanel = document.getElementById("manualAiPanel");
+      const dirPanel = document.getElementById("manualDirectPanel");
+      if (tab === "ai") {
+        aiBtn.className = "rounded-lg bg-white py-2 text-indigo-700 shadow-sm";
+        dirBtn.className = "rounded-lg py-2 text-slate-600 hover:text-slate-900";
+        aiPanel.classList.remove("hidden");
+        dirPanel.classList.add("hidden");
+      } else {
+        dirBtn.className = "rounded-lg bg-white py-2 text-slate-900 shadow-sm";
+        aiBtn.className = "rounded-lg py-2 text-slate-600 hover:text-slate-900";
+        dirPanel.classList.remove("hidden");
+        aiPanel.classList.add("hidden");
+      }
+    }
+
+    function toggleDirectSparringFields() {
+      const isSparring = document.getElementById("mDirType").value === "sparring";
+      document.getElementById("mDirSparringBox").classList.toggle("hidden", !isSparring);
+    }
+
+    function stopSpeechAndMedia() {
+      if (speechRec && isSpeechActive) { try { speechRec.stop(); } catch (e) {} }
+      isSpeechActive = false;
+      if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
+      if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch (e) {} }
+      if (mediaStream) { mediaStream.getTracks().forEach((tk) => tk.stop()); mediaStream = null; }
+    }
+
+    function toggleSpeechToText() {
+      const tr = t();
+      const errEl = document.getElementById("mAiError");
+      const btn = document.getElementById("btnAiSpeech");
+      errEl.classList.add("hidden");
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        errEl.textContent = tr.speechUnsupported;
+        errEl.classList.remove("hidden");
         return;
       }
-      localStorage.setItem("fencing_gas_url", val);
-      GAS_API_URL = val;
-      loadInitialData();
+      if (isSpeechActive && speechRec) {
+        speechRec.stop();
+        return;
+      }
+      speechRec = new SR();
+      speechRec.lang = currentLang === "en" ? "en-US" : "zh-HK";
+      speechRec.continuous = true;
+      speechRec.interimResults = false;
+      speechRec.onresult = (event) => {
+        let added = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) added += event.results[i][0].transcript;
+        }
+        if (added) {
+          const box = document.getElementById("mAiText");
+          box.value = (box.value ? box.value + "\n" : "") + added.trim();
+        }
+      };
+      speechRec.onerror = (ev) => {
+        errEl.textContent = "Speech error: " + ev.error;
+        errEl.classList.remove("hidden");
+      };
+      speechRec.onend = () => {
+        isSpeechActive = false;
+        btn.textContent = tr.btnSpeechStart;
+      };
+      isSpeechActive = true;
+      btn.textContent = tr.btnSpeechStop;
+      speechRec.start();
+    }
+
+    async function toggleDirectAudioRecord() {
+      const tr = t();
+      const errEl = document.getElementById("mAiError");
+      const statusEl = document.getElementById("mAiRecordStatus");
+      const btn = document.getElementById("btnAiRecord");
+      errEl.classList.add("hidden");
+
+      if (mediaRec && mediaRec.state === "recording") {
+        mediaRec.stop();
+        return;
+      }
+
+      const secret = getOrPromptSecret();
+      if (!secret) return;
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimePref = ["audio/mp4", "audio/webm", "audio/ogg"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+        mediaRec = mimePref ? new MediaRecorder(mediaStream, { mimeType: mimePref }) : new MediaRecorder(mediaStream);
+        mediaChunks = [];
+        recordSeconds = 0;
+
+        mediaRec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data); };
+        mediaRec.onstop = () => {
+          if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
+          if (mediaStream) { mediaStream.getTracks().forEach((tk) => tk.stop()); mediaStream = null; }
+          btn.textContent = tr.btnRecStart;
+          const mimeType = mediaRec.mimeType || "audio/mp4";
+          const blob = new Blob(mediaChunks, { type: mimeType });
+          if (blob.size === 0) return;
+
+          statusEl.textContent = tr.recUploading;
+          statusEl.classList.remove("hidden");
+
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const student = document.getElementById("mAiStudent").value.trim() || currentStudent;
+              const res = await fetch(GAS_API_URL, {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "analyze",
+                  secret,
+                  student,
+                  date: document.getElementById("mAiDate").value,
+                  youtube_url: document.getElementById("mAiYoutube").value.trim(),
+                  viewStudent: INITIAL_STUDENT || "",
+                  accessCode: INITIAL_CODE || secret,
+                  fileName: mimeType.includes("mp4") ? "web_voice.m4a" : "web_voice.webm",
+                  mimeType,
+                  audioBase64: reader.result,
+                }),
+              });
+              const data = await res.json();
+              if (!data.ok) {
+                if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+                throw new Error(data.error || "Analyze failed");
+              }
+              allRecords = data.records || [data.record, ...allRecords];
+              if (data.students && data.students.length) studentList = data.students;
+              currentStudent = data.record.student || currentStudent;
+              closeManualModal();
+              renderAll();
+              openDetail(data.record.id);
+            } catch (err) {
+              statusEl.classList.add("hidden");
+              errEl.textContent = err.message || String(err);
+              errEl.classList.remove("hidden");
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        mediaRec.start();
+        btn.textContent = tr.btnRecStop;
+        statusEl.textContent = tr.recRunning(0);
+        statusEl.classList.remove("hidden");
+        recordTimer = setInterval(() => {
+          recordSeconds += 1;
+          statusEl.textContent = tr.recRunning(recordSeconds);
+        }, 1000);
+      } catch (err) {
+        errEl.textContent = tr.recUnsupported + " (" + (err.message || err) + ")";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function submitManualAiForm(e) {
+      e.preventDefault();
+      const tr = t();
+      const errEl = document.getElementById("mAiError");
+      const btn = document.getElementById("btnAiSubmit");
+      errEl.classList.add("hidden");
+
+      const text = document.getElementById("mAiText").value.trim();
+      if (!text) {
+        errEl.textContent = tr.aiTextPlaceholder;
+        errEl.classList.remove("hidden");
+        return;
+      }
+      const secret = getOrPromptSecret();
+      if (!secret) return;
+
+      btn.disabled = true; btn.textContent = tr.aiSubmitting;
+      try {
+        const student = document.getElementById("mAiStudent").value.trim() || currentStudent;
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "analyzeText",
+            secret,
+            student,
+            date: document.getElementById("mAiDate").value,
+            session_type: document.getElementById("mAiType").value,
+            text,
+            youtube_url: document.getElementById("mAiYoutube").value.trim(),
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "Analyze text failed");
+        }
+        allRecords = data.records || [data.record, ...allRecords];
+        if (data.students && data.students.length) studentList = data.students;
+        currentStudent = data.record.student || currentStudent;
+        closeManualModal();
+        renderAll();
+        openDetail(data.record.id);
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = tr.aiSubmit;
+      }
+    }
+
+    async function submitManualDirectForm(e) {
+      e.preventDefault();
+      const tr = t();
+      const errEl = document.getElementById("mDirError");
+      const btn = document.getElementById("btnDirSubmit");
+      errEl.classList.add("hidden");
+
+      const secret = getOrPromptSecret();
+      if (!secret) return;
+
+      btn.disabled = true; btn.textContent = tr.dirSubmitting;
+      const sType = document.getElementById("mDirType").value;
+      const recordPayload = {
+        student: document.getElementById("mDirStudent").value.trim() || currentStudent,
+        date: document.getElementById("mDirDate").value,
+        session_type: sType,
+        summary: document.getElementById("mDirSummary").value.trim(),
+        key_takeaways: linesToArray(document.getElementById("mDirTakeaways").value),
+        student_reflections: linesToArray(document.getElementById("mDirReflections").value),
+        coach_feedback: linesToArray(document.getElementById("mDirFeedback").value),
+        next_focus: document.getElementById("mDirNextFocus").value.trim(),
+        youtube_url: document.getElementById("mDirYoutube").value.trim(),
+        sparring_details: sType === "sparring" ? {
+          opponent_name: document.getElementById("mDirOpponent").value.trim() || null,
+          score: document.getElementById("mDirScore").value.trim() || null,
+          what_worked: linesToArray(document.getElementById("mDirWorked").value),
+          why_lost: {
+            category: document.getElementById("mDirLostCat").value || null,
+            detail: document.getElementById("mDirLostDetail").value.trim() || null,
+          },
+          next_bout_strategy: document.getElementById("mDirStrategy").value.trim() || null,
+        } : { opponent_name: null, score: null, what_worked: [], why_lost: { category: null, detail: null }, next_bout_strategy: null },
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "createManual",
+            secret,
+            record: recordPayload,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "Save failed");
+        }
+        allRecords = data.records || [data.record, ...allRecords];
+        if (data.students && data.students.length) studentList = data.students;
+        currentStudent = data.record.student || currentStudent;
+        closeManualModal();
+        renderAll();
+        openDetail(data.record.id);
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = tr.dirSubmit;
+      }
+    }
+
+    // ========== 列印系統 ==========
+    function openPrintModal() {
+      const tr = t();
+      const filteredList = getDisplayedRecords();
+      const sparringList = getStudentRecords().filter((r) => r.session_type === "sparring");
+      document.getElementById("printModalTitle").textContent = tr.printTitle;
+      document.getElementById("lblPrintScope").textContent = tr.lblPrintScope;
+      document.getElementById("lblPrintLevel").textContent = tr.lblPrintLevel;
+      document.getElementById("btnCancelPrint").textContent = tr.cancel;
+      document.getElementById("btnRunPrint").textContent = tr.btnRunPrint;
+
+      let scopeOpts = `<option value="list">${esc(tr.scopeCurrentList(filteredList.length))}</option>
+        <option value="sparring">${esc(tr.scopeSparringOnly(sparringList.length))}</option>`;
+      if (currentDetailId) {
+        scopeOpts = `<option value="detail">${esc(tr.scopeCurrentDetail)}</option>` + scopeOpts;
+      }
+      document.getElementById("printScope").innerHTML = scopeOpts;
+      document.getElementById("printDetailLevel").innerHTML = `
+        <option value="compact">${esc(tr.levelCompact)}</option>
+        <option value="tactics">${esc(tr.levelTactics)}</option>
+        <option value="full">${esc(tr.levelFull)}</option>`;
+      const m = document.getElementById("printModal");
+      m.classList.remove("hidden"); m.classList.add("flex");
+    }
+
+    function closePrintModal() {
+      const m = document.getElementById("printModal");
+      m.classList.add("hidden"); m.classList.remove("flex");
+    }
+
+    function runPrint() {
+      const tr = t();
+      const scope = document.getElementById("printScope").value;
+      const level = document.getElementById("printDetailLevel").value;
+      let list = [];
+      if (scope === "detail" && currentDetailId) {
+        const one = allRecords.find((r) => r.id === currentDetailId);
+        if (one) list = [one];
+      } else if (scope === "sparring") {
+        list = getStudentRecords().filter((r) => r.session_type === "sparring");
+      } else {
+        list = getDisplayedRecords();
+      }
+
+      const itemsHtml = list.map((rec) => {
+        const badge = getSessionBadge(rec.session_type).label;
+        const sp = rec.sparring_details || {};
+        const lost = sp.why_lost || {};
+        if (level === "tactics") {
+          return `
+            <div class="border-b border-slate-300 py-3 space-y-1 text-xs break-inside-avoid">
+              <div class="font-bold text-sm">${esc(rec.date)}｜${esc(badge)}${sp.opponent_name ? `｜對手：${esc(sp.opponent_name)}` : ""}${sp.score ? `（${esc(sp.score)}）` : ""}</div>
+              <p>${esc(rec.summary)}</p>
+              ${(sp.what_worked || []).length ? `<p><strong>${esc(tr.whatWorked)}</strong> ${esc(sp.what_worked.join("；"))}</p>` : ""}
+              ${lost.detail ? `<p><strong>${esc(tr.whyLost(lost.category || "-"))}</strong>${esc(lost.detail)}</p>` : ""}
+              ${sp.next_bout_strategy ? `<p><strong>${esc(tr.nextBoutStrategy)}</strong>${esc(sp.next_bout_strategy)}</p>` : ""}
+            </div>`;
+        }
+        const fullExtra = level === "full" ? `
+          ${rec.why_to_learn ? `<p><strong>${esc(tr.whyToLearn)}</strong>${esc(rec.why_to_learn)}</p>` : ""}
+          ${(rec.skills_detected || []).length ? `<p><strong>Skills:</strong> ${esc(rec.skills_detected.map((s) => `${s.category}:${s.skill_name}`).join("、"))}</p>` : ""}
+          ${(rec.coach_feedback || []).length ? `<p><strong>${esc(tr.coachFeedback)}：</strong>${esc(rec.coach_feedback.join("；"))}</p>` : ""}
+          ${sp.opponent_name ? `<p><strong>${esc(tr.sparringTitle(sp.opponent_name))}</strong>（${esc(sp.score || "-")}）— ${esc(sp.next_bout_strategy || "")}</p>` : ""}
+          ${rec.raw_transcript ? `<p class="whitespace-pre-line text-[11px] text-slate-600"><strong>Transcript:</strong> ${esc(rec.raw_transcript)}</p>` : ""}
+        ` : "";
+        return `
+          <div class="border-b border-slate-300 py-3 space-y-1 text-xs break-inside-avoid">
+            <div class="font-bold text-sm">${esc(rec.date)}｜${esc(badge)}</div>
+            <p class="font-semibold">${esc(rec.summary)}</p>
+            ${(rec.key_takeaways || []).length ? `<p><strong>${esc(tr.keyTakeaways)}：</strong>${esc(rec.key_takeaways.join("；"))}</p>` : ""}
+            ${(rec.student_reflections || []).length ? `<p><strong>${esc(tr.studentReflections)}：</strong>${esc(rec.student_reflections.join("；"))}</p>` : ""}
+            ${rec.next_focus ? `<p><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</p>` : ""}
+            ${fullExtra}
+          </div>`;
+      }).join("");
+
+      document.getElementById("printArea").innerHTML = `
+        <div class="mb-4 border-b-2 border-slate-800 pb-2">
+          <h1 class="text-xl font-bold">${esc(tr.appTitle)} — ${esc(currentStudent)}</h1>
+          <p class="text-xs text-slate-500">Printed: ${esc(todayStr())} (${list.length})</p>
+        </div>
+        ${itemsHtml || `<p class="text-sm">${esc(tr.emptyList(currentStudent))}</p>`}
+      `;
+      closePrintModal();
+      setTimeout(() => window.print(), 150);
+    }
+
+    // ========== 初始化與上載 ==========
+    function renderAll() {
+      renderStaticLabels();
+      renderTabs();
+      renderToolbar();
+      renderStats();
+      if (currentDetailId && !document.getElementById("detailView").classList.contains("hidden")) {
+        openDetail(currentDetailId);
+      } else {
+        renderList();
+      }
     }
 
     async function loadInitialData() {
-      if (GAS_API_URL.includes("貼上你條真實ID")) {
-        const savedUrl = localStorage.getItem("fencing_gas_url");
-        if (savedUrl) {
-          GAS_API_URL = savedUrl;
-        } else {
-          document.getElementById("listView").innerHTML = `
-            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs space-y-2">
-              <div class="font-bold text-amber-950">⚠️ 尚未填寫 Apps Script /exec 網址（可改 index.html 第 8 行，或暫時在此貼上測試）：</div>
-              <div class="flex gap-2">
-                <input id="manualGasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5" />
-                <button onclick="saveManualGasUrl()" class="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">儲存並載入</button>
-              </div>
-            </div>`;
-          return;
-        }
-      }
-
       try {
+        if (GAS_API_URL.includes("貼上你條真實ID")) {
+          throw new Error("尚未於 index.html 填入真實的 GAS_API_URL");
+        }
         const url = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
         const res = await fetch(url);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "無法載入資料");
+
         allRecords = data.records || [];
         studentList = data.students && data.students.length ? data.students : ["Hailey", "Hayden"];
         isScopedLock = Boolean(data.isScopedLock);
-        if (INITIAL_STUDENT && studentList.indexOf(INITIAL_STUDENT) !== -1) currentStudent = INITIAL_STUDENT;
-        else if (studentList.indexOf(currentStudent) === -1) currentStudent = studentList[0];
+
+        if (INITIAL_STUDENT && studentList.indexOf(INITIAL_STUDENT) !== -1) {
+          currentStudent = INITIAL_STUDENT;
+        } else if (studentList.indexOf(currentStudent) === -1) {
+          currentStudent = studentList[0];
+        }
+
         renderAll();
         if (INITIAL_RECORD_ID) openDetail(INITIAL_RECORD_ID);
       } catch (err) {
-        document.getElementById("listView").innerHTML = `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(err.message)}</p>`;
+        document.getElementById("listView").innerHTML =
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(err.message)}</p>`;
       }
     }
 
@@ -1716,30 +1745,57 @@
       const file = e.target.files[0];
       if (!file) return;
       const tr = t();
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) { secret = prompt(tr.askSecretPrompt) || ""; if (!secret) { e.target.value = ""; return; } localStorage.setItem("fencing_api_secret", secret); }
+      const secret = getOrPromptSecret();
+      if (!secret) { e.target.value = ""; return; }
+
       const errBox = document.getElementById("errorBox");
       const btnText = document.getElementById("uploadBtnText");
-      errBox.classList.add("hidden"); btnText.textContent = tr.uploading(currentStudent);
+      errBox.classList.add("hidden");
+      btnText.textContent = tr.uploading(currentStudent);
+
       const reader = new FileReader();
       reader.onload = async function () {
         try {
           const res = await fetch(GAS_API_URL, {
             method: "POST",
-            body: JSON.stringify({ action: "analyze", secret, student: currentStudent, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || secret, fileName: file.name, mimeType: file.type, audioBase64: reader.result }),
+            body: JSON.stringify({
+              action: "analyze",
+              secret,
+              student: currentStudent,
+              viewStudent: INITIAL_STUDENT || "",
+              accessCode: INITIAL_CODE || secret,
+              fileName: file.name,
+              mimeType: file.type,
+              audioBase64: reader.result,
+            }),
           });
           const data = await res.json();
-          if (!data.ok) { if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret"); throw new Error(data.error || "分析失敗"); }
+          if (!data.ok) {
+            if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+            throw new Error(data.error || "分析失敗");
+          }
           allRecords = data.records || [data.record, ...allRecords];
           if (data.students && data.students.length) studentList = data.students;
-          renderAll(); openDetail(data.record.id);
-        } catch (err) { renderTabs(); errBox.textContent = err.message || String(err); errBox.classList.remove("hidden"); }
-        finally { e.target.value = ""; }
+          renderAll();
+          openDetail(data.record.id);
+        } catch (err) {
+          renderTabs();
+          errBox.textContent = err.message || String(err);
+          errBox.classList.remove("hidden");
+        } finally {
+          e.target.value = "";
+        }
       };
       reader.readAsDataURL(file);
     });
 
-    renderStaticLabels(); renderTabs(); renderToolbar(); loadInitialData();
+    renderStaticLabels();
+    renderTabs();
+    renderToolbar();
+    loadInitialData();
   </script>
 </body>
 </html>
+
+
+  
