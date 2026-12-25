@@ -5,82 +5,211 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body { background: #ffffff !important; padding: 0 !important; }
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block !important; }
+    }
+  </style>
 </head>
 <body id="pageBody" class="min-h-screen bg-[#FCE7F3] px-3 py-6 text-slate-900 transition-colors duration-200">
-  <!-- 螢幕操作主區（列印時自動隱藏） -->
-  <div id="appRoot" class="print:hidden mx-auto max-w-4xl">
+  <div class="mx-auto max-w-5xl">
     <!-- 頂部工具列 -->
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 px-1">
       <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button id="printOpenBtn" onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openPrintModal()" id="printTopBtn" class="rounded-lg border border-slate-300 bg-white/85 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
           🖨️ 列印
         </button>
-        <button id="langToggleBtn" onclick="toggleLanguage()" class="rounded-lg border border-slate-300 bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
+        <button onclick="toggleLanguage()" id="langToggleBtn" class="rounded-lg border border-slate-300 bg-white/85 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
           Eng
         </button>
-        <button id="refreshBtn" onclick="loadInitialData()" class="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white">
+        <button onclick="loadInitialData()" id="refreshBtn" class="rounded-lg bg-white/85 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-white">
           🔄 重新整理
         </button>
       </div>
     </div>
 
-    <!-- 檔案夾分頁 Tabs -->
-    <div id="folderTabs" class="flex flex-wrap items-end gap-1 pl-0"></div>
+    <!-- 檔案夾分頁：[ Hailey ] [ Hayden ] -->
+    <div id="folderTabs" class="flex items-end gap-1 pl-0"></div>
 
     <!-- 檔案夾主體 -->
     <div id="folderBody" class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-4 sm:p-5 shadow-sm space-y-5 transition-colors duration-200">
-      <!-- 錄音上載 ＋ 手動／語音輸入 雙按鈕 -->
+      <!-- 雙軌輸入按鈕：上載錄音 + 手動輸入（文字/語音） -->
       <div class="space-y-2">
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors">
-            <span id="uploadBtnText">🎙️ 上載語音檔</span>
+            <span id="uploadBtnText">🎙️ 上載語音備忘錄</span>
             <input id="audioInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hidden" />
           </label>
-          <button id="manualBtn" onclick="openManualModal('ai')" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
-            <span id="manualBtnText">✍️ 手動／語音輸入筆記</span>
+          <button onclick="openManualModal()" id="manualAddBtn" class="flex items-center justify-center rounded-xl border border-slate-300 bg-white/95 px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-white transition-colors">
+            ✍️ 手動／語音新增筆記
           </button>
         </div>
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
-      <!-- 統計看板：個人課 / 團體課 / 實戰 -->
-      <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3">
+      <!-- 統計 + 動態分類圖表 + 技術 Tag 庫 -->
+      <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="statsTitle" class="text-xs font-bold text-slate-700"></h2>
           <span id="filterHint" class="text-[11px] text-slate-500"></span>
         </div>
+
         <div id="statsCards" class="grid grid-cols-3 gap-2 text-center"></div>
         <div id="statsBars" class="space-y-1.5"></div>
+
+        <!-- 🏷️ 技術 Tag 庫 + 一撳即睇邊幾堂學過 -->
+        <div id="skillTagsSection" class="border-t border-slate-200/80 pt-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="skillTagsHeading" class="text-xs font-bold text-slate-700"></span>
+            <div class="inline-flex rounded-lg bg-white/80 p-0.5 text-[11px] ring-1 ring-slate-200">
+              <button id="tagFilterAllBtn" onclick="setTagOnlyNew(false)" class="rounded-md px-2 py-0.5 font-semibold"></button>
+              <button id="tagFilterNewBtn" onclick="setTagOnlyNew(true)" class="rounded-md px-2 py-0.5 font-semibold"></button>
+            </div>
+          </div>
+          <div id="skillTagCloud" class="flex flex-wrap gap-1.5"></div>
+          <div id="skillTimelineBox" class="hidden rounded-xl border border-slate-200 bg-white/95 p-3.5 space-y-2.5"></div>
+        </div>
       </section>
 
-      <!-- 視圖切換 ＋ 篩選搜尋欄 -->
-      <div id="toolbarSection" class="flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex flex-wrap rounded-xl bg-white/85 p-1 ring-1 ring-slate-200/80 gap-0.5">
-          <button id="viewTableBtn" onclick="setViewMode('table')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">📋 筆記表格</button>
-          <button id="viewCardsBtn" onclick="setViewMode('cards')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">🗂️ 詳細卡片</button>
-          <button id="viewOpponentsBtn" onclick="setViewMode('opponents')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">⚔️ 對手戰績</button>
-        </div>
+      <!-- 視圖切換 + 篩選與搜尋 -->
+      <div id="toolbarSection" class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex flex-wrap rounded-xl bg-white/80 p-1 ring-1 ring-slate-200/80 gap-0.5">
+            <button id="viewTableBtn" onclick="setViewMode('table')" class="rounded-lg px-3 py-1.5 text-xs font-semibold"></button>
+            <button id="viewCardsBtn" onclick="setViewMode('cards')" class="rounded-lg px-3 py-1.5 text-xs font-semibold"></button>
+            <button id="viewBoutsBtn" onclick="setViewMode('bouts')" class="rounded-lg px-3 py-1.5 text-xs font-semibold"></button>
+          </div>
 
-        <div class="flex flex-1 items-center justify-end gap-2 min-w-[200px]">
-          <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-700"></select>
-          <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[200px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
+          <div class="flex flex-1 items-center justify-end gap-2 min-w-[210px]">
+            <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-700"></select>
+            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[210px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
+          </div>
         </div>
+        <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5 text-xs"></div>
       </div>
 
       <!-- 單筆完整詳情頁 -->
       <div id="detailView" class="hidden space-y-4"></div>
 
-      <!-- 列表／表格／對手戰績主區 -->
+      <!-- 清單／表格／對戰系統主顯示區 -->
       <div id="listView" class="space-y-3">
-        <p class="py-6 text-center text-sm text-slate-500">正在載入紀錄...</p>
+        <p class="py-6 text-center text-sm text-slate-500">載入紀錄中...</p>
       </div>
     </div>
   </div>
 
-  <!-- 1. 修改筆記彈窗 -->
-  <div id="editModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+  <!-- ✍️ 手動／語音新增筆記彈窗 -->
+  <div id="manualModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="manualModalTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closeManualModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+
+      <!-- 模式切換：AI整理（文字/語音） vs 直接填寫 -->
+      <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <button id="manTabAiBtn" onclick="setManualTab('ai')" class="rounded-lg py-2 transition"></button>
+        <button id="manTabDirectBtn" onclick="setManualTab('direct')" class="rounded-lg py-2 transition"></button>
+      </div>
+
+      <!-- 共用基本資料 -->
+      <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+        <div>
+          <label id="lblManStudent" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="manStudent" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblManDate" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="manDate" type="date" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblManType" class="mb-1 block font-semibold text-slate-700"></label>
+          <select id="manType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
+        </div>
+      </div>
+
+      <!-- Tab A：文字 + 語音轉文字 + 現場錄音 -->
+      <div id="manAiPanel" class="space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label id="lblManText" class="font-semibold text-slate-700"></label>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="speechDictateBtn" onclick="toggleSpeechDictation()" class="rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 hover:bg-indigo-100"></button>
+            <button type="button" id="liveRecordBtn" onclick="toggleLiveRecording()" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 font-semibold text-rose-800 hover:bg-rose-100"></button>
+          </div>
+        </div>
+        <p id="voiceStatusText" class="hidden rounded-lg bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-800"></p>
+        <textarea id="manTextInput" rows="5" class="w-full rounded-xl border border-slate-300 p-3 text-sm leading-relaxed focus:border-indigo-500 focus:outline-none"></textarea>
+        <div>
+          <label id="lblManYoutubeAi" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="manYoutubeAi" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+      </div>
+
+      <!-- Tab B：直接填寫欄位（免經 AI） -->
+      <div id="manDirectPanel" class="hidden space-y-3 text-xs">
+        <div>
+          <label id="lblDirSummary" class="mb-1 block font-semibold text-slate-700"></label>
+          <textarea id="dirSummary" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+        </div>
+        <div>
+          <label id="lblDirSkills" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="dirSkills" type="text" placeholder="步法與距離:交叉步★, 複合進攻與假動作:繞劍 (Disengage)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <p id="lblDirSkillsHint" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblDirTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirTakeaways" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblDirReflections" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirReflections" rows="3" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label id="lblDirFeedback" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+          <div>
+            <label id="lblDirNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
+            <textarea id="dirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
+          </div>
+        </div>
+        <!-- 實戰對戰欄位（選填） -->
+        <div class="rounded-xl bg-amber-50/70 p-3 ring-1 ring-amber-200 space-y-2">
+          <div id="lblDirSparringHeader" class="font-bold text-amber-900"></div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input id="dirOpponent" type="text" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+            <input id="dirScore" type="text" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+          </div>
+          <input id="dirWorked" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <select id="dirLostCat" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5"></select>
+            <input id="dirLostDetail" type="text" class="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+          </div>
+          <input id="dirNextStrat" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label id="lblDirYoutube" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="dirYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+        </div>
+      </div>
+
+      <p id="manualError" class="hidden rounded-lg bg-red-50 p-2 text-xs text-red-700"></p>
+      <div class="flex justify-end gap-2 border-t border-slate-200 pt-3">
+        <button type="button" id="btnManCancel" onclick="closeManualModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"></button>
+        <button type="button" id="btnManSubmit" onclick="submitManualModal()" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✏️ 修改筆記彈窗 -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 id="editModalTitle" class="text-base font-bold text-slate-900"></h3>
         <button onclick="closeEditModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
@@ -105,6 +234,10 @@
           <label id="lblEditYoutube" class="mb-1 block font-semibold text-slate-700"></label>
           <input id="editYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
           <p id="lblYoutubeHint" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+        <div>
+          <label id="lblEditSkills" class="mb-1 block font-semibold text-slate-700"></label>
+          <input id="editSkills" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
         </div>
         <div>
           <label id="lblEditSummary" class="mb-1 block font-semibold text-slate-700"></label>
@@ -145,177 +278,48 @@
     </div>
   </div>
 
-  <!-- 2. 手動／語音輸入學習筆記彈窗 -->
-  <div id="manualModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <h3 id="manualModalTitle" class="text-base font-bold text-slate-900"></h3>
-        <button onclick="closeManualModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
-      </div>
-
-      <!-- 模式切換分頁 -->
-      <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-        <button type="button" id="manualTabAiBtn" onclick="switchManualTab('ai')" class="rounded-lg py-2 transition"></button>
-        <button type="button" id="manualTabDirectBtn" onclick="switchManualTab('direct')" class="rounded-lg py-2 transition"></button>
-      </div>
-
-      <!-- 分頁 A：輸入文字／語音（AI 自動整理分類） -->
-      <form id="manualAiPanel" onsubmit="submitManualAiForm(event)" class="space-y-3 text-xs">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label id="lblMAiStudent" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="mAiStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblMAiDate" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="mAiDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblMAiType" class="mb-1 block font-semibold text-slate-700"></label>
-            <select id="mAiType" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
-          </div>
-        </div>
-
-        <div>
-          <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-            <label id="lblMAiText" class="font-semibold text-slate-700"></label>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" id="btnAiSpeech" onclick="toggleSpeechToText()" class="rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"></button>
-              <button type="button" id="btnAiRecord" onclick="toggleDirectAudioRecord()" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"></button>
-            </div>
-          </div>
-          <p id="mAiRecordStatus" class="hidden mb-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900"></p>
-          <textarea id="mAiText" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 leading-relaxed"></textarea>
-        </div>
-
-        <div>
-          <label id="lblMAiYoutube" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="mAiYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <p id="mAiError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" id="btnAiCancel" onclick="closeManualModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-          <button type="submit" id="btnAiSubmit" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"></button>
-        </div>
-      </form>
-
-      <!-- 分頁 B：直接填寫欄位（免經 AI，含實戰單場紀錄） -->
-      <form id="manualDirectPanel" onsubmit="submitManualDirectForm(event)" class="hidden space-y-3 text-xs">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label id="lblMDirStudent" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="mDirStudent" type="text" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblMDirDate" class="mb-1 block font-semibold text-slate-700"></label>
-            <input id="mDirDate" type="date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-          </div>
-          <div>
-            <label id="lblMDirType" class="mb-1 block font-semibold text-slate-700"></label>
-            <select id="mDirType" onchange="toggleDirectSparringFields()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"></select>
-          </div>
-        </div>
-
-        <div>
-          <label id="lblMDirSummary" class="mb-1 block font-semibold text-slate-700"></label>
-          <textarea id="mDirSummary" rows="2" required class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-        </div>
-
-        <!-- 實戰對戰專屬欄 -->
-        <div id="mDirSparringBox" class="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2.5">
-          <div id="lblMDirSparringHeader" class="font-bold text-amber-900"></div>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div>
-              <label id="lblMDirOpponent" class="mb-1 block font-semibold text-slate-700"></label>
-              <input id="mDirOpponent" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
-            </div>
-            <div>
-              <label id="lblMDirScore" class="mb-1 block font-semibold text-slate-700"></label>
-              <input id="mDirScore" type="text" placeholder="3-4 / 5-2" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
-            </div>
-          </div>
-          <div>
-            <label id="lblMDirWorked" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirWorked" rows="2" class="w-full rounded-lg border border-slate-300 bg-white p-2"></textarea>
-          </div>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div>
-              <label id="lblMDirLostCat" class="mb-1 block font-semibold text-slate-700"></label>
-              <select id="mDirLostCat" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5"></select>
-            </div>
-            <div class="sm:col-span-2">
-              <label id="lblMDirLostDetail" class="mb-1 block font-semibold text-slate-700"></label>
-              <input id="mDirLostDetail" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
-            </div>
-          </div>
-          <div>
-            <label id="lblMDirStrategy" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirStrategy" rows="2" class="w-full rounded-lg border border-slate-300 bg-white p-2"></textarea>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblMDirTakeaways" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirTakeaways" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-          <div>
-            <label id="lblMDirReflections" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirReflections" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label id="lblMDirFeedback" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirFeedback" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-          <div>
-            <label id="lblMDirNextFocus" class="mb-1 block font-semibold text-slate-700"></label>
-            <textarea id="mDirNextFocus" rows="2" class="w-full rounded-lg border border-slate-300 p-2"></textarea>
-          </div>
-        </div>
-
-        <div>
-          <label id="lblMDirYoutube" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="mDirYoutube" type="url" placeholder="https://youtu.be/..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <p id="mDirError" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" id="btnDirCancel" onclick="closeManualModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-          <button type="submit" id="btnDirSubmit" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 3. 列印設定彈窗 -->
-  <div id="printModal" class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+  <!-- 🖨️ 列印設定彈窗 -->
+  <div id="printModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
         <h3 id="printModalTitle" class="text-base font-bold text-slate-900"></h3>
         <button onclick="closePrintModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
       </div>
-      <div>
-        <label id="lblPrintScope" class="mb-1 block font-semibold text-slate-700"></label>
-        <select id="printScope" class="w-full rounded-lg border border-slate-300 px-2.5 py-2"></select>
+      <div class="space-y-2 text-xs">
+        <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 p-2.5 hover:bg-slate-50">
+          <input type="radio" name="printLevel" value="compact" class="mt-0.5" />
+          <div>
+            <div id="lblPrintCompact" class="font-bold text-slate-800"></div>
+            <div id="lblPrintCompactDesc" class="text-slate-500"></div>
+          </div>
+        </label>
+        <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 p-2.5 hover:bg-slate-50">
+          <input type="radio" name="printLevel" value="standard" checked class="mt-0.5" />
+          <div>
+            <div id="lblPrintStandard" class="font-bold text-slate-800"></div>
+            <div id="lblPrintStandardDesc" class="text-slate-500"></div>
+          </div>
+        </label>
+        <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 p-2.5 hover:bg-slate-50">
+          <input type="radio" name="printLevel" value="full" class="mt-0.5" />
+          <div>
+            <div id="lblPrintFull" class="font-bold text-slate-800"></div>
+            <div id="lblPrintFullDesc" class="text-slate-500"></div>
+          </div>
+        </label>
       </div>
-      <div>
-        <label id="lblPrintLevel" class="mb-1 block font-semibold text-slate-700"></label>
-        <select id="printDetailLevel" class="w-full rounded-lg border border-slate-300 px-2.5 py-2"></select>
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" id="btnCancelPrint" onclick="closePrintModal()" class="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50"></button>
-        <button type="button" id="btnRunPrint" onclick="runPrint()" class="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800"></button>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closePrintModal()" id="btnPrintCancel" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"></button>
+        <button onclick="executePrint()" id="btnPrintConfirm" class="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white"></button>
       </div>
     </div>
   </div>
 
-  <!-- 專用列印輸出區（只在列印／轉存 PDF 時顯示） -->
-  <div id="printArea" class="hidden print:block bg-white p-6 text-slate-900"></div>
+  <!-- 專供列印用的隱藏容器 -->
+  <div id="printArea" class="hidden p-6 text-slate-900"></div>
 
-<script>
-    // ⚠️ 請貼上你剛才驗證成功的 Google Apps Script /exec 網址
+  <script>
+    // ⚠️ 請貼上你的 Google Apps Script /exec 網址
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz6d6zLs181wNPmhNfN0VsLuF-fEY0mQsMfYlDvMOYBTo9bOzZ6e7HLvNkVEZImiZfw/exec";
 
     const params = new URLSearchParams(window.location.search);
@@ -330,44 +334,63 @@
     let currentLang = localStorage.getItem("fencing_ui_lang") || "zh";
     let currentView = localStorage.getItem("fencing_view_mode") || "table";
     let currentTypeFilter = "";
+    let currentCategoryFilter = "";
+    let selectedSkillTag = "";
+    let tagOnlyNew = false;
     let searchQuery = "";
     let selectedOpponent = "";
-    let currentDetailId = "";
+    let activeDetailId = "";
 
-    // 語音轉文字與現場錄音狀態
+    // 供安全索引點擊使用，避免名稱含引號時破壞 onclick
+    let renderedCategories = [];
+    let renderedSkillTags = [];
+    let renderedOpponents = [];
+
+    // 手動輸入與語音控制狀態
+    let manualTab = "ai";
     let speechRec = null;
-    let isSpeechActive = false;
-    let mediaRec = null;
-    let mediaStream = null;
-    let mediaChunks = [];
+    let isDictating = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
     let recordTimer = null;
     let recordSeconds = 0;
 
     const I18N = {
       zh: {
         appTitle: "🤺 劍擊學習筆記",
-        printBtn: "🖨️ 列印",
+        printTop: "🖨️ 列印",
         refresh: "🔄 重新整理",
-        uploadBtn: (s) => `🎙️ 上載語音檔至「${s}」`,
-        manualBtn: "✍️ 手動／語音輸入筆記",
+        uploadBtn: (s) => `🎙️ 上載語音備忘錄至「${s}」`,
         uploading: (s) => `⏳ 正在為「${s}」分析錄音（約 5-15 秒）...`,
+        manualAddBtn: "✍️ 手動／語音新增筆記",
         addStudent: "+ 新增",
         addStudentPrompt: "請輸入新學生姓名：",
         loading: "正在載入紀錄...",
         loadFailed: "載入失敗：",
+        missingGasUrl: "尚未於 index.html 填入真實的 GAS_API_URL。",
         statsTitle: (s, n) => `📊 ${s} 訓練統計（共 ${n} 堂）`,
-        filterHintAll: "點擊上方分類卡片即可篩選課堂類型",
-        filterHintActive: (t) => `目前篩選：${t}（再次點擊顯示全部）`,
+        filterHintAll: "點擊統計卡或下方技術標籤即可篩選課堂",
+        filterHintActive: (t) => `目前篩選：${t}`,
         sessionPrivate: "個人課",
         sessionGroup: "團體課",
         sessionSparring: "實戰",
         sessionAuto: "自動判斷（由 AI 辨識）",
         allTypes: "全部類型",
-        skillDistribution: "六大技術練習分佈",
+        skillDistribution: "技術分類分佈（點擊分類篩選）",
         timesUnit: "次",
+        skillTagsHeading: "🏷️ 累計技術標籤庫（點擊標籤查看學過哪幾堂）",
+        tagAll: "全部技術",
+        tagOnlyNew: "★ 只看新技術",
+        noSkillTags: "尚無技術標籤資料。",
+        skillTimelineTitle: (name, n) => `📌「${name}」學習歷程（共 ${n} 堂）`,
+        clearFilter: "✕ 清除篩選",
+        chipType: "類型",
+        chipCategory: "分類",
+        chipSkill: "技術",
         viewTable: "📋 筆記表格",
         viewCards: "🗂️ 詳細卡片",
-        viewOpponents: "⚔️ 對手戰績",
+        viewBouts: "⚔️ 對戰紀錄",
         searchPlaceholder: "搜尋關鍵字、對手或日期...",
         colDate: "日期",
         colType: "類型",
@@ -376,7 +399,7 @@
         colActions: "操作",
         expandTranscript: "展開完整錄音原文",
         noTranscript: "尚無逐字稿",
-        noReflection: "未提及明確反思，以下為綜合重點：",
+        noReflection: "錄音未提及明確反思，以下為綜合重點：",
         aiGuidePrefix: "助教引導：",
         btnVideo: "🎬 片",
         btnNoVideoTitle: "尚未連結 YouTube 影片，可按「修改」貼上連結",
@@ -395,7 +418,7 @@
         whyLost: (c) => `失分原因（${c}）：`,
         nextBoutStrategy: "下次對戰策略：",
         aiPromptTitle: "🎯 助教反思引導",
-        viewTranscript: "查看完整語音／筆記原文",
+        viewTranscript: "查看修正後完整語音逐字稿",
         downloadJson: "⬇️ 下載 JSON",
         driveFile: "📁 Google Drive 檔案",
         rawJson: "展開 Raw JSON",
@@ -404,12 +427,50 @@
         askDeletePass: (id) => `確定要刪除筆記 ${id} 嗎？此操作無法復原。\n請輸入刪除密碼：`,
         deleteSuccess: "已成功刪除筆記。",
         noVideoPrompt: "此筆記尚未加入影片連結。是否現在開啟「修改」以貼上 YouTube 連結？",
+        boutsHeading: "⚔️ 對手對戰紀錄快速查詢（點擊對手姓名）",
+        boutsEmpty: "尚未有包含對手名稱的實戰紀錄。",
+        boutsAllOpponents: "全部對手",
+        boutsCount: (o, n) => `與「${o}」的過往對戰紀錄（共 ${n} 場）`,
+        manualModalTitle: "✍️ 新增學習筆記（文字／現場錄音）",
+        manTabAi: "✨ 文字或現場語音（AI 自動整理）",
+        manTabDirect: "📝 直接填寫欄位（免經 AI）",
+        lblManStudent: "學生姓名",
+        lblManDate: "課堂日期",
+        lblManType: "課堂類型",
+        lblManText: "課堂內容與筆記文字",
+        manTextPlaceholder: "可直接輸入或點擊右上方「🎙️ 語音轉文字」，例如：今日個人課教練調整了出劍前肩膀過高的問題...",
+        dictateStart: "🎙️ 語音轉文字",
+        dictateStop: "⏹️ 停止聽寫",
+        dictatingStatus: "🎙️ 正在聆聽廣東話，請對着麥克風說話...",
+        speechUnsupported: "此瀏覽器不支援網頁即時聽寫，建議改用鍵盤語音或右方「🔴 現場錄音」。",
+        recordStart: "🔴 現場錄音送 AI",
+        recordStop: (sec) => `⏹️ 停止並送出分析 (${sec}s)`,
+        recordingStatus: "🔴 現場錄音中... 按上方「停止並送出分析」即會交由 AI 聽原聲整理。",
+        micDenied: "無法開啟麥克風權限，請於系統設定允許瀏覽器使用麥克風。",
+        lblManYoutubeAi: "🎬 YouTube 影片連結（選填）",
+        lblDirSummary: "課堂摘要（必填）",
+        lblDirSkills: "技術標籤（選填，格式：分類:招式名，新招式於字尾加 ★）",
+        lblDirSkillsHint: "六大分類：步法與距離、直接進攻、複合進攻與假動作、防守與還擊、進階戰術、規則與實戰思維（多項以逗號分隔）",
+        lblDirTakeaways: "學習重點（每行一項）",
+        lblDirReflections: "學生反思（每行一項）",
+        lblDirFeedback: "教練指導建議（每行一項）",
+        lblDirNextFocus: "下次練習焦點",
+        lblDirSparringHeader: "⚔️ 實戰對戰紀錄（選填）",
+        phOpponent: "對手姓名（多位可用頓號分隔）",
+        phScore: "比數（如 3-4 落敗）",
+        phWorked: "有效得分招式（逗號分隔）",
+        phLostDetail: "失分原因說明",
+        phNextStrat: "下次對戰策略",
+        btnManSubmitAi: "✨ AI 整理並儲存",
+        btnManSubmitDirect: "💾 直接儲存筆記",
+        saving: "處理中...",
         editTitle: "✏️ 修改筆記與影片連結",
         lblDate: "日期",
         lblStudent: "學生姓名",
         lblType: "課堂類型",
         lblYoutube: "🎬 YouTube 影片連結",
         youtubeHint: "提示：若設為 YouTube Private（私人），請確保學生裝置已登入獲授權的 YouTube 帳號；若設為 Unlisted（不公開）則任何裝置皆可直接觀看。",
+        lblEditSkills: "技術標籤（分類:招式名，逗號分隔，新招加 ★）",
         lblSummary: "課堂摘要",
         lblKeyTakeaways: "內容重點（每行一項）",
         lblReflections: "學生反思摘錄（每行一項）",
@@ -419,78 +480,50 @@
         lblTranscript: "語音逐字稿全文",
         cancel: "取消",
         save: "儲存修改",
-        saving: "儲存中...",
+        printModalTitle: "🖨️ 選擇列印詳細程度",
+        printCompact: "精簡版（賽前速覽）",
+        printCompactDesc: "日期、類型、摘要、學習重點、下次焦點",
+        printStandard: "標準版（日常重溫）",
+        printStandardDesc: "加上學生反思、教練指導建議、實戰分析與助教引導",
+        printFull: "完整版（存檔詳錄）",
+        printFullDesc: "包含全部欄位、技術標籤及完整語音逐字稿",
+        printConfirm: "產生列印頁",
         newSkillBadge: " ★新技術",
-        // 對手戰績系統
-        oppHeaderTitle: "⚔️ 對手實戰戰績資料庫",
-        oppAddBoutBtn: "+ 手動新增單場對戰",
-        oppEmpty: "此學生暫未有記錄對手姓名的實戰筆記。可按右上角「+ 手動新增單場對戰」，或上傳提及對手姓名的語音檔。",
-        oppAllOpponents: "全部對手總覽",
-        oppMeetings: (n) => `${n} 次對戰`,
-        oppLastDate: (d) => `最近：${d}`,
-        oppRecordTag: "該堂紀錄對手：",
-        // 手動／語音輸入彈窗
-        manualTitle: "✍️ 手動／語音輸入學習筆記",
-        manualTabAi: "✨ 文字／語音（AI 自動整理）",
-        manualTabDirect: "📝 直接填寫欄位（免經 AI）",
-        lblMAiText: "課堂內容與筆記文字（可打字或按右方語音）",
-        aiTextPlaceholder: "例如：今日個人課練習了壓劍後繞劍（Disengage）刺擊。實戰對打陳梓喬 3 比 4 落敗，因為最後太急忘記觀察...",
-        btnSpeechStart: "🎙️ 語音轉文字",
-        btnSpeechStop: "⏹️ 停止轉文字",
-        btnRecStart: "🔴 現場錄音送 AI",
-        btnRecStop: "⏹️ 停止並分析",
-        speechUnsupported: "此瀏覽器不支援即時語音轉文字，請改用「🔴 現場錄音送 AI」或手機鍵盤咪高峰。",
-        recUnsupported: "無法啟動咪高峰，請檢查瀏覽器麥克風權限。",
-        recRunning: (sec) => `🔴 現場錄音中（${sec} 秒）... 講完請按上方「停止並分析」`,
-        recUploading: "⏳ 正在上傳現場錄音交由 AI 聽聲分析...",
-        aiSubmit: "✨ AI 整理並儲存",
-        aiSubmitting: "⏳ AI 整理中...",
-        dirSparringHeader: "⚔️ 實戰對戰紀錄（可填寫重複對手以便日後追蹤）",
-        lblOpponent: "對手姓名（多位請用頓號「、」分隔）",
-        lblScore: "比數",
-        lblWorked: "有效戰術（每行一項）",
-        lblLostCat: "失分主因分類",
-        lblLostDetail: "失分具體細節",
-        lblStrategy: "下次對戰破局策略",
-        dirSubmit: "💾 直接儲存筆記",
-        dirSubmitting: "儲存中...",
-        lostCats: ["", "戰術判斷", "距離時機", "技術問題"],
-        // 列印設定
-        printTitle: "🖨️ 列印學習筆記",
-        lblPrintScope: "列印範圍",
-        lblPrintLevel: "詳細程度",
-        scopeCurrentList: (n) => `目前列表顯示的筆記（${n} 筆）`,
-        scopeSparringOnly: (n) => `僅實戰對戰筆記（${n} 筆）`,
-        scopeCurrentDetail: "目前開啟的單筆筆記",
-        levelCompact: "精簡版（摘要 ＋ 重點 ＋ 反思 ＋ 下次焦點）",
-        levelTactics: "實戰戰術版（對手、比數、有效招式、失分原因、對戰策略）",
-        levelFull: "完整版（包含所有技術標籤、教練建議與逐字稿）",
-        btnRunPrint: "🖨️ 立即列印 / 存為 PDF",
       },
       en: {
         appTitle: "🤺 Fencing Learning Notes",
-        printBtn: "🖨️ Print",
+        printTop: "🖨️ Print",
         refresh: "🔄 Refresh",
-        uploadBtn: (s) => `🎙️ Upload Audio for ${s}`,
-        manualBtn: "✍️ Manual / Voice Input",
+        uploadBtn: (s) => `🎙️ Upload Voice Memo to ${s}`,
         uploading: (s) => `⏳ Analyzing audio for ${s} (5-15s)...`,
+        manualAddBtn: "✍️ Manual / Voice Entry",
         addStudent: "+ Add",
         addStudentPrompt: "Enter new student name:",
         loading: "Loading records...",
         loadFailed: "Load failed: ",
+        missingGasUrl: "Please set your real GAS_API_URL in index.html.",
         statsTitle: (s, n) => `📊 ${s} Training Stats (${n} Sessions)`,
-        filterHintAll: "Tap a category card above to filter",
-        filterHintActive: (t) => `Filtered: ${t} (Tap again to clear)`,
+        filterHintAll: "Tap a stat card or skill tag to filter",
+        filterHintActive: (t) => `Active Filter: ${t}`,
         sessionPrivate: "Private",
         sessionGroup: "Group",
         sessionSparring: "Sparring",
-        sessionAuto: "Auto Detect (AI)",
+        sessionAuto: "Auto-detect (AI)",
         allTypes: "All Types",
-        skillDistribution: "6-Category Skill Breakdown",
+        skillDistribution: "Skill Category Distribution (Tap to filter)",
         timesUnit: "x",
+        skillTagsHeading: "🏷️ Cumulative Skill Tags (Tap to see which sessions)",
+        tagAll: "All Skills",
+        tagOnlyNew: "★ New Only",
+        noSkillTags: "No skill tags yet.",
+        skillTimelineTitle: (name, n) => `📌 "${name}" History (${n} sessions)`,
+        clearFilter: "✕ Clear Filter",
+        chipType: "Type",
+        chipCategory: "Category",
+        chipSkill: "Skill",
         viewTable: "📋 Notes Table",
         viewCards: "🗂️ Detail Cards",
-        viewOpponents: "⚔️ Opponents",
+        viewBouts: "⚔️ Bouts Log",
         searchPlaceholder: "Search keyword, opponent or date...",
         colDate: "Date",
         colType: "Type",
@@ -499,7 +532,7 @@
         colActions: "Actions",
         expandTranscript: "Expand Full Transcript",
         noTranscript: "No transcript available",
-        noReflection: "No explicit reflection in audio; key takeaways:",
+        noReflection: "No explicit self-reflection in audio; key takeaways:",
         aiGuidePrefix: "Coach Prompt: ",
         btnVideo: "🎬 Video",
         btnNoVideoTitle: "No YouTube link yet. Click Edit to add.",
@@ -527,12 +560,50 @@
         askDeletePass: (id) => `Delete note ${id}? This cannot be undone.\nEnter passcode to confirm:`,
         deleteSuccess: "Note deleted.",
         noVideoPrompt: "No YouTube link attached yet. Open Edit to add one now?",
+        boutsHeading: "⚔️ Opponent Bout History (Tap an opponent)",
+        boutsEmpty: "No sparring records with opponent names yet.",
+        boutsAllOpponents: "All Opponents",
+        boutsCount: (o, n) => `Bouts vs "${o}" (${n})`,
+        manualModalTitle: "✍️ Add Learning Note (Text / Live Voice)",
+        manTabAi: "✨ Text or Live Voice (AI Organized)",
+        manTabDirect: "📝 Direct Form Entry (No AI)",
+        lblManStudent: "Student",
+        lblManDate: "Date",
+        lblManType: "Session Type",
+        lblManText: "Lesson Content / Notes",
+        manTextPlaceholder: "Type notes or click '🎙️ Dictate' above...",
+        dictateStart: "🎙️ Dictate",
+        dictateStop: "⏹️ Stop Dictation",
+        dictatingStatus: "🎙️ Listening (zh-HK)... Speak into microphone.",
+        speechUnsupported: "Speech dictation is not supported in this browser. Try keyboard dictation or '🔴 Live Record'.",
+        recordStart: "🔴 Live Record for AI",
+        recordStop: (sec) => `⏹️ Stop & Send (${sec}s)`,
+        recordingStatus: "🔴 Recording audio... Tap Stop & Send to submit directly to AI.",
+        micDenied: "Microphone permission denied.",
+        lblManYoutubeAi: "🎬 YouTube URL (Optional)",
+        lblDirSummary: "Summary (Required)",
+        lblDirSkills: "Skill Tags (Format: Category:SkillName, add ★ for new)",
+        lblDirSkillsHint: "Separate multiple tags with commas",
+        lblDirTakeaways: "Key Takeaways (one per line)",
+        lblDirReflections: "Student Reflections (one per line)",
+        lblDirFeedback: "Coach Feedback (one per line)",
+        lblDirNextFocus: "Next Focus",
+        lblDirSparringHeader: "⚔️ Sparring Details (Optional)",
+        phOpponent: "Opponent Name(s)",
+        phScore: "Score (e.g. 3-4)",
+        phWorked: "What worked (comma separated)",
+        phLostDetail: "Why lost detail",
+        phNextStrat: "Next bout strategy",
+        btnManSubmitAi: "✨ Analyze & Save",
+        btnManSubmitDirect: "💾 Save Note",
+        saving: "Saving...",
         editTitle: "✏️ Edit Note & Video Link",
         lblDate: "Date",
         lblStudent: "Student",
         lblType: "Session Type",
         lblYoutube: "🎬 YouTube Video URL",
         youtubeHint: "Note: Private YouTube videos require the viewer's device to be signed into an authorized YouTube account. Unlisted links work directly on any device.",
+        lblEditSkills: "Skill Tags (Category:SkillName, comma separated, ★ for new)",
         lblSummary: "Summary",
         lblKeyTakeaways: "Key Takeaways (one per line)",
         lblReflections: "Student Reflections (one per line)",
@@ -542,50 +613,15 @@
         lblTranscript: "Full Transcript",
         cancel: "Cancel",
         save: "Save Changes",
-        saving: "Saving...",
+        printModalTitle: "🖨️ Print Detail Level",
+        printCompact: "Compact (Pre-bout Quick View)",
+        printCompactDesc: "Date, type, summary, key takeaways, next focus",
+        printStandard: "Standard (Review)",
+        printStandardDesc: "Includes reflections, coach feedback, bout analysis & prompt",
+        printFull: "Full Archive",
+        printFullDesc: "All fields, skill tags, and complete voice transcript",
+        printConfirm: "Print Now",
         newSkillBadge: " ★New",
-        oppHeaderTitle: "⚔️ Opponent Matchup Tracker",
-        oppAddBoutBtn: "+ Add Single Bout",
-        oppEmpty: "No sparring notes with opponent names yet. Add a bout manually or upload a sparring voice memo.",
-        oppAllOpponents: "All Opponents",
-        oppMeetings: (n) => `${n} bouts`,
-        oppLastDate: (d) => `Last: ${d}`,
-        oppRecordTag: "Session Opponents: ",
-        manualTitle: "✍️ Manual / Voice Note Entry",
-        manualTabAi: "✨ Text / Voice (AI Organize)",
-        manualTabDirect: "📝 Direct Form (No AI)",
-        lblMAiText: "Session Notes (type or use voice buttons)",
-        aiTextPlaceholder: "e.g., Private lesson on disengage after blade press. Sparred against Chan Tsz Kiu, lost 3-4 due to rushing...",
-        btnSpeechStart: "🎙️ Dictate Text",
-        btnSpeechStop: "⏹️ Stop Dictating",
-        btnRecStart: "🔴 Record Audio to AI",
-        btnRecStop: "⏹️ Stop & Analyze",
-        speechUnsupported: "Live speech-to-text is not supported in this browser. Try 'Record Audio to AI' or keyboard dictation.",
-        recUnsupported: "Cannot access microphone. Please check browser permissions.",
-        recRunning: (sec) => `🔴 Recording (${sec}s)... Tap 'Stop & Analyze' when done`,
-        recUploading: "⏳ Uploading recorded audio to Gemini...",
-        aiSubmit: "✨ Analyze & Save",
-        aiSubmitting: "⏳ Analyzing...",
-        dirSparringHeader: "⚔️ Sparring Bout Details",
-        lblOpponent: "Opponent Name(s)",
-        lblScore: "Score",
-        lblWorked: "What Worked (one per line)",
-        lblLostCat: "Primary Loss Reason",
-        lblLostDetail: "Loss Detail",
-        lblStrategy: "Next Bout Strategy",
-        dirSubmit: "💾 Save Note Directly",
-        dirSubmitting: "Saving...",
-        lostCats: ["", "戰術判斷", "距離時機", "技術問題"],
-        printTitle: "🖨️ Print Learning Notes",
-        lblPrintScope: "Scope",
-        lblPrintLevel: "Detail Level",
-        scopeCurrentList: (n) => `Current Filtered List (${n} notes)`,
-        scopeSparringOnly: (n) => `Sparring Notes Only (${n} notes)`,
-        scopeCurrentDetail: "Currently Opened Note",
-        levelCompact: "Compact (Summary + Takeaways + Reflections + Next Focus)",
-        levelTactics: "Sparring Tactics (Opponent, Score, What Worked, Strategy)",
-        levelFull: "Complete (All skills, coach feedback & full transcript)",
-        btnRunPrint: "🖨️ Print / Save PDF",
       },
     };
 
@@ -598,7 +634,7 @@
         inactiveTabClass: "rounded-t-xl border border-b-0 border-pink-200 bg-pink-200/75 px-5 pt-2 pb-2 text-sm font-medium text-pink-900 hover:bg-pink-200",
         uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-4 py-3 text-sm font-medium text-white hover:bg-pink-800 transition-colors",
         detailBtnClass: "rounded-lg bg-pink-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-pink-800",
-        statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-3",
+        statsSectionClass: "rounded-xl bg-pink-100/60 p-4 ring-1 ring-pink-200 space-y-4",
         cardClass: "rounded-xl border border-pink-200 bg-white/95 p-4 space-y-2.5 hover:border-pink-300",
         subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-pink-200",
         barFillClass: "h-full rounded-full bg-pink-600",
@@ -615,7 +651,7 @@
         inactiveTabClass: "rounded-t-xl border border-b-0 border-teal-200 bg-teal-200/75 px-5 pt-2 pb-2 text-sm font-medium text-teal-900 hover:bg-teal-200",
         uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-sm font-medium text-white hover:bg-teal-800 transition-colors",
         detailBtnClass: "rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800",
-        statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-3",
+        statsSectionClass: "rounded-xl bg-teal-100/60 p-4 ring-1 ring-teal-200 space-y-4",
         cardClass: "rounded-xl border border-teal-200 bg-white/95 p-4 space-y-2.5 hover:border-teal-300",
         subCardClass: "rounded-xl bg-white/85 p-3.5 ring-1 ring-teal-200",
         barFillClass: "h-full rounded-full bg-teal-600",
@@ -632,7 +668,7 @@
         inactiveTabClass: "rounded-t-xl border border-b-0 border-slate-300 bg-slate-200/80 px-5 pt-2 pb-2 text-sm font-medium text-slate-600 hover:bg-slate-200",
         uploadBtnClass: "flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 transition-colors",
         detailBtnClass: "rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800",
-        statsSectionClass: "rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 space-y-3",
+        statsSectionClass: "rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 space-y-4",
         cardClass: "rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 hover:border-slate-300",
         subCardClass: "rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200",
         barFillClass: "h-full rounded-full bg-slate-800",
@@ -648,20 +684,18 @@
     function esc(str) {
       return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
-    function escJs(str) {
-      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    }
     function isSafeHttpUrl(url) { return /^https?:\/\/.+/i.test(String(url || "").trim()); }
     function linesToArray(text) { return String(text || "").split("\n").map((s) => s.trim()).filter(Boolean); }
-    function todayStr() { return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }); }
-
-    function getOrPromptSecret() {
-      let secret = localStorage.getItem("fencing_api_secret") || "";
-      if (!secret) {
-        secret = prompt(t().askSecretPrompt) || "";
-        if (secret) localStorage.setItem("fencing_api_secret", secret);
+    function getTodayHK() {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong" }).format(new Date());
+    }
+    function requireSecret() {
+      let s = localStorage.getItem("fencing_api_secret") || "";
+      if (!s) {
+        s = prompt(t().askSecretPrompt) || "";
+        if (s) localStorage.setItem("fencing_api_secret", s);
       }
-      return secret;
+      return s;
     }
 
     function getSessionBadge(type) {
@@ -690,9 +724,32 @@
 
     function setTypeFilter(type) {
       currentTypeFilter = currentTypeFilter === type ? "" : type;
-      renderToolbar();
+      renderAll();
+    }
+
+    function toggleCategoryByIndex(idx) {
+      const cat = renderedCategories[idx] || "";
+      currentCategoryFilter = currentCategoryFilter === cat ? "" : cat;
+      renderAll();
+    }
+
+    function selectSkillTagByIndex(idx) {
+      const name = renderedSkillTags[idx] ? renderedSkillTags[idx].name : "";
+      selectedSkillTag = selectedSkillTag === name ? "" : name;
+      renderAll();
+    }
+
+    function setTagOnlyNew(val) {
+      tagOnlyNew = val;
       renderStats();
-      renderList();
+    }
+
+    function clearAllFilters() {
+      currentTypeFilter = "";
+      currentCategoryFilter = "";
+      selectedSkillTag = "";
+      selectedOpponent = "";
+      renderAll();
     }
 
     function setSearchQuery(q) {
@@ -700,13 +757,19 @@
       renderList();
     }
 
+    function selectOpponentByIndex(idx) {
+      const op = renderedOpponents[idx] || "";
+      selectedOpponent = selectedOpponent === op ? "" : op;
+      renderList();
+    }
+
     function renderStaticLabels() {
       const tr = t();
       document.getElementById("appTitle").textContent = tr.appTitle;
-      document.getElementById("printOpenBtn").textContent = tr.printBtn;
+      document.getElementById("printTopBtn").textContent = tr.printTop;
       document.getElementById("refreshBtn").textContent = tr.refresh;
       document.getElementById("langToggleBtn").textContent = currentLang === "zh" ? "Eng" : "中文";
-      document.getElementById("manualBtnText").textContent = tr.manualBtn;
+      document.getElementById("manualAddBtn").textContent = tr.manualAddBtn;
       document.getElementById("searchInput").placeholder = tr.searchPlaceholder;
     }
 
@@ -724,14 +787,16 @@
       applyTheme();
       const tr = t();
       const tabsEl = document.getElementById("folderTabs");
-      const tabButtons = studentList.map((name) => {
-        const isActive = name === currentStudent;
-        const tabTheme = getTheme(name);
-        const count = allRecords.filter((r) => (r.student || "未分類") === name).length;
-        return isActive
-          ? `<button onclick="switchTab('${escJs(name)}')" class="${tabTheme.activeTabClass}">${esc(name)}<span class="${tabTheme.badgeCountClass}">${count}</span></button>`
-          : `<button onclick="switchTab('${escJs(name)}')" class="${tabTheme.inactiveTabClass}">${esc(name)}<span class="ml-1 text-[11px] opacity-75">${count}</span></button>`;
-      }).join("");
+      const tabButtons = studentList
+        .map((name) => {
+          const isActive = name === currentStudent;
+          const tabTheme = getTheme(name);
+          const count = allRecords.filter((r) => (r.student || "未分類") === name).length;
+          return isActive
+            ? `<button onclick="switchTab('${esc(name)}')" class="${tabTheme.activeTabClass}">${esc(name)}<span class="${tabTheme.badgeCountClass}">${count}</span></button>`
+            : `<button onclick="switchTab('${esc(name)}')" class="${tabTheme.inactiveTabClass}">${esc(name)} <span class="ml-1 text-[11px] opacity-75">${count}</span></button>`;
+        })
+        .join("");
       const addBtn = isScopedLock ? "" : `<button onclick="promptAddStudent()" class="mb-1 ml-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white/60">${esc(tr.addStudent)}</button>`;
       tabsEl.innerHTML = tabButtons + addBtn;
       document.getElementById("uploadBtnText").textContent = tr.uploadBtn(currentStudent);
@@ -740,17 +805,19 @@
     function renderToolbar() {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const btns = [
-        { id: "viewTableBtn", mode: "table", text: tr.viewTable },
-        { id: "viewCardsBtn", mode: "cards", text: tr.viewCards },
-        { id: "viewOpponentsBtn", mode: "opponents", text: tr.viewOpponents },
-      ];
       const inactiveCls = "rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900";
-      btns.forEach((b) => {
-        const el = document.getElementById(b.id);
-        el.textContent = b.text;
-        el.className = currentView === b.mode ? theme.activeViewBtnClass : inactiveCls;
-      });
+
+      const tBtn = document.getElementById("viewTableBtn");
+      const cBtn = document.getElementById("viewCardsBtn");
+      const bBtn = document.getElementById("viewBoutsBtn");
+      tBtn.textContent = tr.viewTable;
+      cBtn.textContent = tr.viewCards;
+      bBtn.textContent = tr.viewBouts;
+
+      tBtn.className = currentView === "table" ? theme.activeViewBtnClass : inactiveCls;
+      cBtn.className = currentView === "cards" ? theme.activeViewBtnClass : inactiveCls;
+      bBtn.className = currentView === "bouts" ? theme.activeViewBtnClass : inactiveCls;
+
       const sel = document.getElementById("typeFilterSelect");
       sel.innerHTML = `
         <option value="">${esc(tr.allTypes)}</option>
@@ -759,14 +826,28 @@
         <option value="sparring">${esc(tr.sessionSparring)}</option>
       `;
       sel.value = currentTypeFilter;
+
+      const chipsEl = document.getElementById("activeFilterChips");
+      const chips = [];
+      if (currentTypeFilter) chips.push(`${tr.chipType}: ${getSessionBadge(currentTypeFilter).label}`);
+      if (currentCategoryFilter) chips.push(`${tr.chipCategory}: ${currentCategoryFilter}`);
+      if (selectedSkillTag) chips.push(`${tr.chipSkill}: ${selectedSkillTag}`);
+
+      if (chips.length) {
+        chipsEl.classList.remove("hidden");
+        chipsEl.innerHTML =
+          chips.map((c) => `<span class="rounded-full bg-slate-800 px-2.5 py-0.5 font-medium text-white">${esc(c)}</span>`).join("") +
+          `<button onclick="clearAllFilters()" class="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 font-semibold text-slate-700 hover:bg-slate-100">${esc(tr.clearFilter)}</button>`;
+      } else {
+        chipsEl.classList.add("hidden");
+        chipsEl.innerHTML = "";
+      }
     }
 
     function switchTab(name) {
       currentStudent = name;
-      currentTypeFilter = "";
-      selectedOpponent = "";
+      clearAllFilters();
       closeDetail();
-      renderAll();
     }
 
     function promptAddStudent() {
@@ -784,74 +865,201 @@
     function getDisplayedRecords() {
       return getStudentRecords().filter((r) => {
         if (currentTypeFilter && r.session_type !== currentTypeFilter) return false;
+        if (currentCategoryFilter) {
+          const hasCat = (r.skills_detected || []).some((s) => s.category === currentCategoryFilter);
+          if (!hasCat) return false;
+        }
+        if (selectedSkillTag) {
+          const hasSkill = (r.skills_detected || []).some((s) => s.skill_name === selectedSkillTag);
+          if (!hasSkill) return false;
+        }
         if (!searchQuery) return true;
-        const opp = (r.sparring_details && r.sparring_details.opponent_name) || "";
         const blob = [
-          r.date, r.summary, r.raw_transcript, opp,
+          r.date,
+          r.summary,
+          r.raw_transcript,
           (r.key_takeaways || []).join(" "),
           (r.student_reflections || []).join(" "),
+          (r.skills_detected || []).map((s) => s.skill_name).join(" "),
+          r.sparring_details && r.sparring_details.opponent_name,
           r.ai_reflection_prompt,
-        ].join(" ").toLowerCase();
+        ]
+          .join(" ")
+          .toLowerCase();
         return blob.includes(searchQuery);
       });
     }
 
-    function computeStatsClient(records) {
-      const cats = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
+    function computeStatsAndTags(records) {
+      const baseCats = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
       const sessionCounts = { group: 0, private: 0, sparring: 0 };
       const catCount = {};
-      cats.forEach((c) => (catCount[c] = 0));
+      baseCats.forEach((c) => (catCount[c] = 0));
+
+      const skillMap = {};
       let totalSkills = 0;
+
       records.forEach((r) => {
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
         (r.skills_detected || []).forEach((s) => {
+          if (!s || !s.skill_name) return;
+          const cat = s.category || "進階戰術";
           totalSkills += 1;
-          if (catCount[s.category] !== undefined) catCount[s.category] += 1;
+          catCount[cat] = (catCount[cat] || 0) + 1;
+
+          if (!skillMap[s.skill_name]) {
+            skillMap[s.skill_name] = { name: s.skill_name, category: cat, isNew: Boolean(s.is_new_skill), sessions: [] };
+          }
+          if (s.is_new_skill) skillMap[s.skill_name].isNew = true;
+          if (!skillMap[s.skill_name].sessions.some((x) => x.id === r.id)) {
+            skillMap[s.skill_name].sessions.push(r);
+          }
         });
       });
-      return {
-        totalSessions: records.length,
-        sessionCounts,
-        skillCategoryStats: cats.map((c) => ({
+
+      const skillCategoryStats = Object.keys(catCount)
+        .map((c) => ({
           category: c,
           count: catCount[c],
           percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0,
-        })).sort((a, b) => b.count - a.count),
-      };
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const skillTags = Object.values(skillMap).sort(
+        (a, b) => b.sessions.length - a.sessions.length || a.name.localeCompare(b.name)
+      );
+
+      return { totalSessions: records.length, sessionCounts, skillCategoryStats, skillTags };
     }
 
     function renderStats() {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const stats = computeStatsClient(getStudentRecords());
+      const list = getStudentRecords();
+      const stats = computeStatsAndTags(list);
       const sec = document.getElementById("statsSection");
+
       if (stats.totalSessions === 0) {
         sec.className = `hidden ${theme.statsSectionClass}`;
         return;
       }
       sec.className = theme.statsSectionClass;
       document.getElementById("statsTitle").textContent = tr.statsTitle(currentStudent, stats.totalSessions);
-      const activeTypeLabel = currentTypeFilter ? getSessionBadge(currentTypeFilter).label : "";
-      document.getElementById("filterHint").textContent = activeTypeLabel ? tr.filterHintActive(activeTypeLabel) : tr.filterHintAll;
+
+      const activeNotes = [];
+      if (currentTypeFilter) activeNotes.push(getSessionBadge(currentTypeFilter).label);
+      if (currentCategoryFilter) activeNotes.push(currentCategoryFilter);
+      if (selectedSkillTag) activeNotes.push(selectedSkillTag);
+      document.getElementById("filterHint").textContent = activeNotes.length
+        ? tr.filterHintActive(activeNotes.join(" + "))
+        : tr.filterHintAll;
 
       const cardSpec = [
         { key: "private", label: tr.sessionPrivate, count: stats.sessionCounts.private, activeRing: "ring-2 ring-purple-500 bg-purple-50", base: "bg-white/90 ring-1 ring-purple-200 hover:bg-purple-50/70", numCls: "text-purple-800" },
         { key: "group", label: tr.sessionGroup, count: stats.sessionCounts.group, activeRing: "ring-2 ring-sky-500 bg-sky-50", base: "bg-white/90 ring-1 ring-sky-200 hover:bg-sky-50/70", numCls: "text-sky-800" },
         { key: "sparring", label: tr.sessionSparring, count: stats.sessionCounts.sparring, activeRing: "ring-2 ring-amber-500 bg-amber-50", base: "bg-white/90 ring-1 ring-amber-200 hover:bg-amber-50/70", numCls: "text-amber-800" },
       ];
-      document.getElementById("statsCards").innerHTML = cardSpec.map((c) => `
-        <button onclick="setTypeFilter('${c.key}')" class="rounded-xl p-2.5 text-center transition ${currentTypeFilter === c.key ? c.activeRing : c.base}">
-          <div class="text-lg font-bold ${c.numCls}">${c.count}</div>
-          <div class="text-xs font-medium text-slate-600">${esc(c.label)}</div>
-        </button>`).join("");
 
-      const barsHtml = stats.skillCategoryStats.filter((s) => s.count > 0).map((s) => `
-        <div class="flex items-center gap-2 text-xs">
-          <span class="w-32 shrink-0 text-slate-700">${esc(s.category)}</span>
-          <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/80"><div class="${theme.barFillClass}" style="width:${s.percentage}%"></div></div>
-          <span class="w-14 text-right text-slate-600">${s.count} ${esc(tr.timesUnit)} (${s.percentage}%)</span>
-        </div>`).join("");
-      document.getElementById("statsBars").innerHTML = `<div class="text-[11px] font-semibold text-slate-600">${esc(tr.skillDistribution)}</div>` + barsHtml;
+      document.getElementById("statsCards").innerHTML = cardSpec
+        .map(
+          (c) => `
+          <button onclick="setTypeFilter('${c.key}')" class="rounded-xl p-2.5 text-center transition ${currentTypeFilter === c.key ? c.activeRing : c.base}">
+            <div class="text-lg font-bold ${c.numCls}">${c.count}</div>
+            <div class="text-xs font-medium text-slate-600">${esc(c.label)}</div>
+          </button>`
+        )
+        .join("");
+
+      const visibleCats = stats.skillCategoryStats.filter((s) => s.count > 0);
+      renderedCategories = visibleCats.map((s) => s.category);
+      const barsHtml = visibleCats
+        .map((s, idx) => {
+          const isActive = currentCategoryFilter === s.category;
+          return `
+            <button onclick="toggleCategoryByIndex(${idx})" class="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs transition ${isActive ? "bg-white ring-1 ring-slate-400 font-bold" : "hover:bg-white/60"}">
+              <span class="w-36 shrink-0 text-slate-700">${esc(s.category)}</span>
+              <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/80">
+                <div class="${theme.barFillClass}" style="width:${s.percentage}%"></div>
+              </div>
+              <span class="w-16 text-right text-slate-600">${s.count} ${esc(tr.timesUnit)} (${s.percentage}%)</span>
+            </button>`;
+        })
+        .join("");
+
+      document.getElementById("statsBars").innerHTML =
+        `<div class="text-[11px] font-semibold text-slate-600">${esc(tr.skillDistribution)}</div>` + barsHtml;
+
+      // 🏷️ 技術 Tag 庫
+      document.getElementById("skillTagsHeading").textContent = tr.skillTagsHeading;
+      const allBtn = document.getElementById("tagFilterAllBtn");
+      const newBtn = document.getElementById("tagFilterNewBtn");
+      allBtn.textContent = tr.tagAll;
+      newBtn.textContent = tr.tagOnlyNew;
+      allBtn.className = !tagOnlyNew ? "rounded-md bg-slate-900 px-2 py-0.5 font-semibold text-white" : "rounded-md px-2 py-0.5 font-semibold text-slate-600";
+      newBtn.className = tagOnlyNew ? "rounded-md bg-rose-600 px-2 py-0.5 font-semibold text-white" : "rounded-md px-2 py-0.5 font-semibold text-slate-600";
+
+      const filteredTags = stats.skillTags.filter((tag) => {
+        if (tagOnlyNew && !tag.isNew) return false;
+        if (currentCategoryFilter && tag.category !== currentCategoryFilter) return false;
+        return true;
+      });
+      renderedSkillTags = filteredTags;
+
+      const cloudEl = document.getElementById("skillTagCloud");
+      if (filteredTags.length === 0) {
+        cloudEl.innerHTML = `<span class="text-xs text-slate-500">${esc(tr.noSkillTags)}</span>`;
+      } else {
+        cloudEl.innerHTML = filteredTags
+          .map((tag, idx) => {
+            const isSel = selectedSkillTag === tag.name;
+            const cls = isSel
+              ? "bg-slate-900 text-white ring-2 ring-slate-900"
+              : tag.isNew
+              ? "bg-rose-50 text-rose-900 ring-1 ring-rose-300 hover:bg-rose-100"
+              : "bg-white/95 text-slate-800 ring-1 ring-slate-200 hover:bg-white";
+            return `
+              <button onclick="selectSkillTagByIndex(${idx})" class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition ${cls}">
+                <span>${esc(tag.name)}</span>
+                <span class="opacity-70">×${tag.sessions.length}</span>
+                ${tag.isNew ? `<span class="font-bold ${isSel ? "text-amber-300" : "text-rose-600"}">★</span>` : ""}
+              </button>`;
+          })
+          .join("");
+      }
+
+      // 學習歷程小面板：一撳即睇邊幾堂學過
+      const tlBox = document.getElementById("skillTimelineBox");
+      const activeTagObj = stats.skillTags.find((x) => x.name === selectedSkillTag);
+      if (activeTagObj) {
+        tlBox.classList.remove("hidden");
+        tlBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <div class="text-xs font-bold text-slate-900">${esc(tr.skillTimelineTitle(activeTagObj.name, activeTagObj.sessions.length))}</div>
+            <button onclick="clearAllFilters()" class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200">${esc(tr.clearFilter)}</button>
+          </div>
+          <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            ${activeTagObj.sessions
+              .map((rec) => {
+                const badge = getSessionBadge(rec.session_type);
+                return `
+                  <div class="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
+                    <div class="space-y-1 flex-1 min-w-[200px]">
+                      <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-800">${esc(rec.date)}</span>
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
+                      </div>
+                      <p class="text-slate-700">${esc(rec.summary)}</p>
+                      ${rec.why_to_learn ? `<p class="text-[11px] text-amber-900">${esc(tr.whyToLearn)}${esc(rec.why_to_learn)}</p>` : ""}
+                    </div>
+                    <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass} shrink-0">${esc(tr.btnDetails)} →</button>
+                  </div>`;
+              })
+              .join("")}
+          </div>`;
+      } else {
+        tlBox.classList.add("hidden");
+        tlBox.innerHTML = "";
+      }
     }
 
     function videoButtonHtml(rec) {
@@ -859,7 +1067,7 @@
       if (isSafeHttpUrl(rec.youtube_url)) {
         return `<a href="${esc(rec.youtube_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">${esc(tr.btnVideo)}</a>`;
       }
-      return `<button onclick="handleMissingVideo('${escJs(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
+      return `<button onclick="handleMissingVideo('${esc(rec.id)}')" title="${esc(tr.btnNoVideoTitle)}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600">${esc(tr.btnVideo)}</button>`;
     }
 
     function handleMissingVideo(id) {
@@ -869,38 +1077,52 @@
     function renderTable(list) {
       const tr = t();
       const theme = getTheme(currentStudent);
-      const rowsHtml = list.map((rec) => {
-        const badge = getSessionBadge(rec.session_type);
-        const takeaways = (rec.key_takeaways || []).length > 0 ? rec.key_takeaways : [rec.summary];
-        const reflections = rec.student_reflections || [];
-        const hasReflections = reflections.length > 0;
-        const reflectionItems = hasReflections ? reflections : takeaways;
-        return `
-          <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
-            <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-slate-700">${esc(rec.date)}</td>
-            <td class="whitespace-nowrap px-3 py-3"><span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span></td>
-            <td class="min-w-[240px] px-3 py-3 text-xs text-slate-800 space-y-2">
-              <ul class="list-disc space-y-1 pl-4">${takeaways.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
-              <details class="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
-                <summary class="cursor-pointer text-[11px] font-medium text-slate-600">${esc(tr.expandTranscript)}</summary>
-                <p class="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">${esc(rec.raw_transcript || tr.noTranscript)}</p>
-              </details>
-            </td>
-            <td class="min-w-[210px] px-3 py-3 text-xs text-slate-800 space-y-1.5">
-              ${!hasReflections ? `<div class="text-[11px] italic text-slate-400">${esc(tr.noReflection)}</div>` : ""}
-              <ul class="list-disc space-y-1 pl-4">${reflectionItems.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
-              ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
-            </td>
-            <td class="whitespace-nowrap px-3 py-3">
-              <div class="flex flex-col gap-1.5">
-                ${videoButtonHtml(rec)}
-                <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
-                <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-                <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
-              </div>
-            </td>
-          </tr>`;
-      }).join("");
+      const rowsHtml = list
+        .map((rec) => {
+          const badge = getSessionBadge(rec.session_type);
+          const takeaways = (rec.key_takeaways || []).length > 0 ? rec.key_takeaways : [rec.summary];
+          const reflections = rec.student_reflections || [];
+          const hasReflections = reflections.length > 0;
+          const reflectionItems = hasReflections ? reflections : takeaways;
+          const skillChips = (rec.skills_detected || [])
+            .map((s) => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">${esc(s.skill_name)}</span>`)
+            .join(" ");
+
+          return `
+            <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
+              <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-slate-700">${esc(rec.date)}</td>
+              <td class="whitespace-nowrap px-3 py-3">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
+              </td>
+              <td class="min-w-[240px] px-3 py-3 text-xs text-slate-800 space-y-2">
+                <ul class="list-disc space-y-1 pl-4">
+                  ${takeaways.map((item) => `<li>${esc(item)}</li>`).join("")}
+                </ul>
+                ${skillChips ? `<div class="flex flex-wrap gap-1">${skillChips}</div>` : ""}
+                <details class="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+                  <summary class="cursor-pointer text-[11px] font-medium text-slate-600">${esc(tr.expandTranscript)}</summary>
+                  <p class="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">${esc(rec.raw_transcript || tr.noTranscript)}</p>
+                </details>
+              </td>
+              <td class="min-w-[210px] px-3 py-3 text-xs text-slate-800 space-y-1.5">
+                ${!hasReflections ? `<div class="text-[11px] italic text-slate-400">${esc(tr.noReflection)}</div>` : ""}
+                <ul class="list-disc space-y-1 pl-4">
+                  ${reflectionItems.map((item) => `<li>${esc(item)}</li>`).join("")}
+                </ul>
+                ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
+              </td>
+              <td class="whitespace-nowrap px-3 py-3">
+                <div class="flex flex-col gap-1.5">
+                  ${videoButtonHtml(rec)}
+                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                </div>
+              </td>
+            </tr>`;
+        })
+        .join("");
+
       return `
         <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm">
           <table class="w-full min-w-[740px] border-collapse text-left">
@@ -921,117 +1143,133 @@
     function renderCards(list) {
       const tr = t();
       const theme = getTheme(currentStudent);
-      return list.map((rec) => {
-        const badge = getSessionBadge(rec.session_type);
-        const reflections = rec.student_reflections || [];
-        return `
-          <article class="${theme.cardClass}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
-                <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${videoButtonHtml(rec)}
-                <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-                <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
-                <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
-              </div>
-            </div>
-            <p class="text-sm font-medium leading-relaxed text-slate-800">${esc(rec.summary)}</p>
-            ${reflections.length > 0 ? `<div class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"><span class="font-semibold">${esc(tr.studentReflections)}：</span>${esc(reflections.join("；"))}</div>` : ""}
-            ${rec.ai_reflection_prompt ? `<div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
-          </article>`;
-      }).join("");
-    }
-
-    function splitOpponents(str) {
-      return String(str || "").split(/[、,，\/&＆]+/).map((s) => s.trim()).filter(Boolean);
-    }
-
-    function selectOpponent(name) {
-      selectedOpponent = selectedOpponent === name ? "" : name;
-      renderList();
-    }
-
-    function renderOpponentsView() {
-      const tr = t();
-      const theme = getTheme(currentStudent);
-      const sparringRecs = getStudentRecords().filter((r) => r.session_type === "sparring");
-      const oppMap = {};
-      sparringRecs.forEach((rec) => {
-        const oppRaw = rec.sparring_details && rec.sparring_details.opponent_name;
-        splitOpponents(oppRaw).forEach((name) => {
-          if (!oppMap[name]) oppMap[name] = [];
-          oppMap[name].push(rec);
-        });
-      });
-
-      const oppNames = Object.keys(oppMap).filter((n) => !searchQuery || n.toLowerCase().includes(searchQuery))
-        .sort((a, b) => oppMap[b].length - oppMap[a].length);
-
-      const headerBar = `
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/85 p-3 ring-1 ring-slate-200">
-          <div class="text-xs font-bold text-slate-800">${esc(tr.oppHeaderTitle)}</div>
-          <button onclick="openManualModal('direct', 'sparring')" class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">${esc(tr.oppAddBoutBtn)}</button>
-        </div>`;
-
-      if (oppNames.length === 0) {
-        return headerBar + `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.oppEmpty)}</p>`;
-      }
-
-      const pillsHtml = `
-        <div class="flex flex-wrap gap-1.5">
-          <button onclick="selectOpponent('')" class="rounded-full px-3 py-1 text-xs font-semibold ${!selectedOpponent ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300"}">${esc(tr.oppAllOpponents)} (${oppNames.length})</button>
-          ${oppNames.map((n) => `
-            <button onclick="selectOpponent('${escJs(n)}')" class="rounded-full px-3 py-1 text-xs font-semibold ${selectedOpponent === n ? "bg-amber-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-amber-50"}">
-              ${esc(n)} <span class="opacity-75">(${oppMap[n].length})</span>
-            </button>`).join("")}
-        </div>`;
-
-      const targetOpps = selectedOpponent && oppMap[selectedOpponent] ? [selectedOpponent] : oppNames;
-      const cardsHtml = targetOpps.map((name) => {
-        const recs = oppMap[name];
-        const historyHtml = recs.map((rec) => {
-          const sp = rec.sparring_details || {};
-          const lost = sp.why_lost || {};
+      return list
+        .map((rec) => {
+          const badge = getSessionBadge(rec.session_type);
+          const reflections = rec.student_reflections || [];
           return `
-            <div class="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs space-y-1.5">
+            <article class="${theme.cardClass}">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-bold text-slate-800">${esc(rec.date)}${sp.score ? `｜${esc(sp.score)}` : ""}</span>
-                <div class="flex gap-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
+                  <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
                   ${videoButtonHtml(rec)}
-                  <button onclick="openDetail('${escJs(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
                 </div>
               </div>
-              <div class="text-[11px] text-slate-500">${esc(tr.oppRecordTag)}${esc(sp.opponent_name || "-")}</div>
-              ${(sp.what_worked || []).length ? `<p class="text-emerald-800"><span class="font-semibold">${esc(tr.whatWorked)}</span> ${esc(sp.what_worked.join("；"))}</p>` : ""}
-              ${lost.detail ? `<p class="text-rose-800"><span class="font-semibold">${esc(tr.whyLost(lost.category || "-"))}</span>${esc(lost.detail)}</p>` : ""}
-              ${sp.next_bout_strategy ? `<p class="text-indigo-900"><span class="font-semibold">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy)}</p>` : ""}
-            </div>`;
-        }).join("");
-
-        return `
-          <div class="${theme.cardClass}">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
-              <div class="text-sm font-bold text-slate-900">🤺 ${esc(name)}</div>
-              <div class="flex items-center gap-2 text-xs text-slate-600">
-                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900">${esc(tr.oppMeetings(recs.length))}</span>
-                <span>${esc(tr.oppLastDate(recs[0].date))}</span>
+              <p class="text-sm font-medium leading-relaxed text-slate-800">${esc(rec.summary)}</p>
+              ${(rec.skills_detected || []).length ? `<div class="flex flex-wrap gap-1">${rec.skills_detected.map((s) => `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">${esc(s.skill_name)}</span>`).join("")}</div>` : ""}
+              ${reflections.length > 0 ? `<div class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"><span class="font-semibold">${esc(tr.studentReflections)}：</span>${esc(reflections.join("；"))}</div>` : ""}
+              <div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950">
+                <span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}
               </div>
-            </div>
-            <div class="space-y-2">${historyHtml}</div>
-          </div>`;
-      }).join("");
+            </article>`;
+        })
+        .join("");
+    }
 
-      return headerBar + pillsHtml + cardsHtml;
+    function renderBoutsView() {
+      const tr = t();
+      const theme = getTheme(currentStudent);
+      const sparringRecs = getStudentRecords().filter(
+        (r) => r.sparring_details && r.sparring_details.opponent_name
+      );
+
+      if (sparringRecs.length === 0) {
+        return `<p class="rounded-xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.boutsEmpty)}</p>`;
+      }
+
+      const opCounts = {};
+      sparringRecs.forEach((r) => {
+        String(r.sparring_details.opponent_name || "")
+          .split(/[、,，\/&]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((op) => {
+            opCounts[op] = (opCounts[op] || 0) + 1;
+          });
+      });
+
+      const opList = Object.keys(opCounts).sort((a, b) => opCounts[b] - opCounts[a]);
+      renderedOpponents = opList;
+
+      const opChips = opList
+        .map((op, idx) => {
+          const active = selectedOpponent === op;
+          return `<button onclick="selectOpponentByIndex(${idx})" class="rounded-full px-3 py-1 text-xs font-semibold transition ${
+            active ? "bg-amber-700 text-white" : "bg-white text-slate-800 ring-1 ring-amber-300 hover:bg-amber-50"
+          }">${esc(op)} (${opCounts[op]})</button>`;
+        })
+        .join("");
+
+      const filteredBouts = sparringRecs.filter((r) => {
+        if (selectedOpponent) {
+          const ops = String(r.sparring_details.opponent_name || "")
+            .split(/[、,，\/&]+/)
+            .map((s) => s.trim());
+          if (!ops.includes(selectedOpponent)) return false;
+        }
+        if (searchQuery) {
+          const blob = [
+            r.date,
+            r.sparring_details.opponent_name,
+            r.sparring_details.score,
+            r.sparring_details.next_bout_strategy,
+            r.sparring_details.why_lost && r.sparring_details.why_lost.detail,
+          ]
+            .join(" ")
+            .toLowerCase();
+          if (!blob.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+
+      const cards = filteredBouts
+        .map((rec) => {
+          const sp = rec.sparring_details;
+          return `
+            <div class="${theme.cardClass}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900">${esc(rec.date)}</span>
+                  <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">${esc(sp.opponent_name)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${videoButtonHtml(rec)}
+                  <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)} →</button>
+                </div>
+              </div>
+              <p class="text-xs font-semibold text-slate-700">${esc(tr.scoreLabel)}${esc(sp.score || "-")}</p>
+              ${(sp.what_worked || []).length ? `<div class="text-xs text-emerald-800"><span class="font-semibold">${esc(tr.whatWorked)}</span> ${esc(sp.what_worked.join("；"))}</div>` : ""}
+              ${sp.why_lost && sp.why_lost.detail ? `<div class="text-xs text-rose-800"><span class="font-semibold">${esc(tr.whyLost(sp.why_lost.category || "-"))}</span>${esc(sp.why_lost.detail)}</div>` : ""}
+              ${sp.next_bout_strategy ? `<div class="rounded-lg bg-indigo-50 p-2 text-xs text-indigo-950"><span class="font-semibold">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy)}</div>` : ""}
+            </div>`;
+        })
+        .join("");
+
+      return `
+        <div class="space-y-3">
+          <div class="rounded-xl bg-amber-50/80 p-3.5 ring-1 ring-amber-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-950">${esc(tr.boutsHeading)}</span>
+              ${selectedOpponent ? `<button onclick="selectedOpponent=''; renderList();" class="text-xs font-semibold text-amber-800 underline">${esc(tr.boutsAllOpponents)}</button>` : ""}
+            </div>
+            <div class="flex flex-wrap gap-1.5">${opChips}</div>
+          </div>
+          ${selectedOpponent ? `<div class="text-xs font-bold text-slate-700">${esc(tr.boutsCount(selectedOpponent, filteredBouts.length))}</div>` : ""}
+          <div class="space-y-3">${cards}</div>
+        </div>`;
     }
 
     function renderList() {
       const tr = t();
       const lv = document.getElementById("listView");
-      if (currentView === "opponents") {
-        lv.innerHTML = renderOpponentsView();
+      if (currentView === "bouts") {
+        lv.innerHTML = renderBoutsView();
         return;
       }
       const list = getDisplayedRecords();
@@ -1045,30 +1283,45 @@
     function openDetail(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
-      currentDetailId = id;
+      activeDetailId = id;
       if (rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) {
         currentStudent = rec.student;
-        renderTabs(); renderToolbar(); renderStats();
+        renderTabs();
+        renderToolbar();
+        renderStats();
       }
+
       const tr = t();
       const theme = getTheme(currentStudent);
       const badge = getSessionBadge(rec.session_type);
       const clean = Object.assign({}, rec);
       delete clean._driveUrl;
 
-      const skillsHtml = (rec.skills_detected || []).map((s) =>
-        `<span class="rounded-lg px-2.5 py-1 text-xs ${s.is_new_skill ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300" : "bg-white/90 text-slate-700 ring-1 ring-slate-200"}">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
-      ).join("");
+      const skillsHtml = (rec.skills_detected || [])
+        .map(
+          (s) => `<span class="rounded-lg px-2.5 py-1 text-xs ${
+            s.is_new_skill
+              ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300"
+              : "bg-white/90 text-slate-700 ring-1 ring-slate-200"
+          }">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
+        )
+        .join("");
 
-      const sp = rec.sparring_details || {};
-      const sparringHtml = rec.session_type === "sparring" && sp.opponent_name ? `
-        <div class="${theme.subCardClass} text-sm space-y-2">
-          <div class="font-bold text-slate-900">${esc(tr.sparringTitle(sp.opponent_name))}</div>
-          <p class="text-slate-700"><span class="font-medium">${esc(tr.scoreLabel)}</span>${esc(sp.score || "-")}</p>
-          ${(sp.what_worked || []).length > 0 ? `<div><span class="font-medium text-emerald-700">${esc(tr.whatWorked)}</span><ul class="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">${sp.what_worked.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-          <p class="text-slate-700"><span class="font-medium text-rose-700">${esc(tr.whyLost((sp.why_lost && sp.why_lost.category) || "-"))}</span>${esc((sp.why_lost && sp.why_lost.detail) || "-")}</p>
-          <p class="text-slate-700"><span class="font-medium text-indigo-700">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy || "-")}</p>
-        </div>` : "";
+      const sparringHtml =
+        rec.session_type === "sparring" && rec.sparring_details && rec.sparring_details.opponent_name
+          ? `<div class="${theme.subCardClass} text-sm space-y-2">
+              <div class="font-bold text-slate-900">${esc(tr.sparringTitle(rec.sparring_details.opponent_name))}</div>
+              <p class="text-slate-700"><span class="font-medium">${esc(tr.scoreLabel)}</span>${esc(rec.sparring_details.score)}</p>
+              ${(rec.sparring_details.what_worked || []).length > 0
+                ? `<div><span class="font-medium text-emerald-700">${esc(tr.whatWorked)}</span>
+                   <ul class="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+                     ${rec.sparring_details.what_worked.map((w) => `<li>${esc(w)}</li>`).join("")}
+                   </ul></div>`
+                : ""}
+              <p class="text-slate-700"><span class="font-medium text-rose-700">${esc(tr.whyLost((rec.sparring_details.why_lost && rec.sparring_details.why_lost.category) || "-"))}</span>${esc(rec.sparring_details.why_lost && rec.sparring_details.why_lost.detail)}</p>
+              <p class="text-slate-700"><span class="font-medium text-indigo-700">${esc(tr.nextBoutStrategy)}</span>${esc(rec.sparring_details.next_bout_strategy)}</p>
+            </div>`
+          : "";
 
       document.getElementById("toolbarSection").classList.add("hidden");
       document.getElementById("listView").classList.add("hidden");
@@ -1077,10 +1330,11 @@
       dv.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
           <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             ${videoButtonHtml(rec)}
-            <button onclick="openEditModal('${escJs(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-            <button onclick="deleteRecord('${escJs(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+            <button onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.printTop)}</button>
+            <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+            <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
           </div>
         </div>
         <div class="space-y-4">
@@ -1091,30 +1345,30 @@
           </div>
           <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
           ${rec.why_to_learn ? `<div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70"><span class="font-semibold">${esc(tr.whyToLearn)}</span>${esc(rec.why_to_learn)}</div>` : ""}
-          ${skillsHtml ? `<div class="flex flex-wrap gap-1.5">${skillsHtml}</div>` : ""}
+          <div class="flex flex-wrap gap-1.5">${skillsHtml}</div>
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="${theme.subCardClass}">
               <div class="text-xs font-semibold text-slate-600">${esc(tr.keyTakeaways)}</div>
-              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.key_takeaways || []).length ? rec.key_takeaways : ["-"]).map((k) => `<li>${esc(k)}</li>`).join("")}</ul>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${(rec.key_takeaways || []).map((k) => `<li>${esc(k)}</li>`).join("")}</ul>
             </div>
             <div class="${theme.subCardClass}">
               <div class="text-xs font-semibold text-slate-600">${esc(tr.studentReflections)}</div>
-              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.student_reflections || []).length ? rec.student_reflections : ["-"]).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+              <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.student_reflections && rec.student_reflections.length ? rec.student_reflections : ["-"])).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
             </div>
           </div>
           <div class="${theme.subCardClass}">
             <div class="text-xs font-semibold text-slate-600">${esc(tr.coachFeedback)}</div>
-            <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${((rec.coach_feedback || []).length ? rec.coach_feedback : ["-"]).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+            <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-800">${(rec.coach_feedback || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
           </div>
           ${rec.next_focus ? `<div class="rounded-xl bg-emerald-50/90 p-3.5 text-sm text-emerald-950 ring-1 ring-emerald-200/70"><span class="font-semibold">${esc(tr.nextFocus)}</span>${esc(rec.next_focus)}</div>` : ""}
           ${sparringHtml}
           ${rec.ai_reflection_prompt ? `<div class="rounded-xl bg-indigo-50/90 p-4 text-sm text-indigo-950 ring-1 ring-indigo-200/70"><div class="font-semibold">${esc(tr.aiPromptTitle)}</div><p class="mt-1 leading-relaxed">${esc(rec.ai_reflection_prompt)}</p></div>` : ""}
           <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-sm">
             <summary class="cursor-pointer font-medium text-slate-700">${esc(tr.viewTranscript)}</summary>
-            <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript || "-")}</p>
+            <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-600">${esc(rec.raw_transcript)}</p>
           </details>
           <div class="flex flex-wrap gap-2">
-            <button onclick="downloadJson('${escJs(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.downloadJson)}</button>
+            <button onclick="downloadJson('${esc(rec.id)}')" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">${esc(tr.downloadJson)}</button>
             ${rec._driveUrl ? `<a href="${esc(rec._driveUrl)}" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-white">${esc(tr.driveFile)}</a>` : ""}
           </div>
           <details class="rounded-xl border border-slate-200/80 bg-white/80 p-3.5 text-xs">
@@ -1126,7 +1380,7 @@
     }
 
     function closeDetail() {
-      currentDetailId = "";
+      activeDetailId = "";
       document.getElementById("detailView").classList.add("hidden");
       document.getElementById("toolbarSection").classList.remove("hidden");
       document.getElementById("listView").classList.remove("hidden");
@@ -1146,17 +1400,411 @@
       URL.revokeObjectURL(url);
     }
 
-    // ========== 修改與刪除 ==========
+    // --- 技術標籤解析與格式化 ---
+    function parseSkillTagsInput(text) {
+      return String(text || "")
+        .split(/[,，\n]+/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => {
+          const isNew = item.endsWith("★") || item.endsWith("*");
+          const clean = isNew ? item.slice(0, -1).trim() : item;
+          const sepIdx = clean.search(/[:：]/);
+          if (sepIdx > 0) {
+            return {
+              category: clean.slice(0, sepIdx).trim(),
+              skill_name: clean.slice(sepIdx + 1).trim(),
+              is_new_skill: isNew,
+            };
+          }
+          return { category: "進階戰術", skill_name: clean, is_new_skill: isNew };
+        })
+        .filter((s) => s.skill_name);
+    }
+
+    function formatSkillTagsForInput(skills) {
+      return (skills || [])
+        .map((s) => `${s.category || "進階戰術"}:${s.skill_name}${s.is_new_skill ? "★" : ""}`)
+        .join(", ");
+    }
+
+    // --- ✍️ 手動／語音新增彈窗 ---
+    function openManualModal() {
+      const tr = t();
+      document.getElementById("manualModalTitle").textContent = tr.manualModalTitle;
+      document.getElementById("manTabAiBtn").textContent = tr.manTabAi;
+      document.getElementById("manTabDirectBtn").textContent = tr.manTabDirect;
+      document.getElementById("lblManStudent").textContent = tr.lblManStudent;
+      document.getElementById("lblManDate").textContent = tr.lblManDate;
+      document.getElementById("lblManType").textContent = tr.lblManType;
+      document.getElementById("lblManText").textContent = tr.lblManText;
+      document.getElementById("manTextInput").placeholder = tr.manTextPlaceholder;
+      document.getElementById("speechDictateBtn").textContent = tr.dictateStart;
+      document.getElementById("liveRecordBtn").textContent = tr.recordStart;
+      document.getElementById("lblManYoutubeAi").textContent = tr.lblManYoutubeAi;
+      document.getElementById("lblDirSummary").textContent = tr.lblDirSummary;
+      document.getElementById("lblDirSkills").textContent = tr.lblDirSkills;
+      document.getElementById("lblDirSkillsHint").textContent = tr.lblDirSkillsHint;
+      document.getElementById("lblDirTakeaways").textContent = tr.lblDirTakeaways;
+      document.getElementById("lblDirReflections").textContent = tr.lblDirReflections;
+      document.getElementById("lblDirFeedback").textContent = tr.lblDirFeedback;
+      document.getElementById("lblDirNextFocus").textContent = tr.lblDirNextFocus;
+      document.getElementById("lblDirSparringHeader").textContent = tr.lblDirSparringHeader;
+      document.getElementById("dirOpponent").placeholder = tr.phOpponent;
+      document.getElementById("dirScore").placeholder = tr.phScore;
+      document.getElementById("dirWorked").placeholder = tr.phWorked;
+      document.getElementById("dirLostDetail").placeholder = tr.phLostDetail;
+      document.getElementById("dirNextStrat").placeholder = tr.phNextStrat;
+      document.getElementById("lblDirYoutube").textContent = tr.lblManYoutubeAi;
+      document.getElementById("btnManCancel").textContent = tr.cancel;
+
+      document.getElementById("dirLostCat").innerHTML = `
+        <option value="">失分分類（選填）</option>
+        <option value="戰術判斷">戰術判斷</option>
+        <option value="距離時機">距離時機</option>
+        <option value="技術問題">技術問題</option>
+      `;
+
+      document.getElementById("manStudent").value = currentStudent;
+      document.getElementById("manDate").value = getTodayHK();
+      document.getElementById("manTextInput").value = "";
+      document.getElementById("manYoutubeAi").value = "";
+      document.getElementById("dirSummary").value = "";
+      document.getElementById("dirSkills").value = "";
+      document.getElementById("dirTakeaways").value = "";
+      document.getElementById("dirReflections").value = "";
+      document.getElementById("dirFeedback").value = "";
+      document.getElementById("dirNextFocus").value = "";
+      document.getElementById("dirOpponent").value = "";
+      document.getElementById("dirScore").value = "";
+      document.getElementById("dirWorked").value = "";
+      document.getElementById("dirLostDetail").value = "";
+      document.getElementById("dirNextStrat").value = "";
+      document.getElementById("dirYoutube").value = "";
+      document.getElementById("manualError").classList.add("hidden");
+      document.getElementById("voiceStatusText").classList.add("hidden");
+
+      setManualTab("ai");
+      const m = document.getElementById("manualModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function setManualTab(tab) {
+      manualTab = tab;
+      const tr = t();
+      const aiBtn = document.getElementById("manTabAiBtn");
+      const dirBtn = document.getElementById("manTabDirectBtn");
+      aiBtn.className = tab === "ai" ? "rounded-lg bg-white py-2 text-indigo-700 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      dirBtn.className = tab === "direct" ? "rounded-lg bg-white py-2 text-indigo-700 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      document.getElementById("manAiPanel").classList.toggle("hidden", tab !== "ai");
+      document.getElementById("manDirectPanel").classList.toggle("hidden", tab !== "direct");
+      document.getElementById("btnManSubmit").textContent = tab === "ai" ? tr.btnManSubmitAi : tr.btnManSubmitDirect;
+
+      const typeSel = document.getElementById("manType");
+      typeSel.innerHTML =
+        (tab === "ai" ? `<option value="auto">${esc(tr.sessionAuto)}</option>` : "") +
+        `<option value="private">${esc(tr.sessionPrivate)}</option>
+         <option value="group">${esc(tr.sessionGroup)}</option>
+         <option value="sparring">${esc(tr.sessionSparring)}</option>`;
+    }
+
+    function closeManualModal() {
+      stopDictationIfActive();
+      if (isRecording && mediaRecorder) {
+        try { mediaRecorder.onstop = null; mediaRecorder.stop(); } catch (e) {}
+        resetRecordingState();
+      }
+      const m = document.getElementById("manualModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    // 🎙️ 語音轉文字（Web Speech API）
+    function toggleSpeechDictation() {
+      const tr = t();
+      if (isDictating) {
+        stopDictationIfActive();
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert(tr.speechUnsupported);
+        return;
+      }
+      const statusEl = document.getElementById("voiceStatusText");
+      const btn = document.getElementById("speechDictateBtn");
+      const box = document.getElementById("manTextInput");
+      let baseText = box.value ? box.value.trimEnd() + "\n" : "";
+
+      speechRec = new SR();
+      speechRec.lang = "zh-HK";
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+
+      speechRec.onresult = function (event) {
+        let finalStr = "";
+        let interimStr = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const r = event.results[i];
+          if (r.isFinal) finalStr += r[0].transcript;
+          else interimStr += r[0].transcript;
+        }
+        box.value = baseText + finalStr + interimStr;
+      };
+      speechRec.onerror = function () {
+        stopDictationIfActive();
+      };
+      speechRec.onend = function () {
+        isDictating = false;
+        btn.textContent = tr.dictateStart;
+        statusEl.classList.add("hidden");
+      };
+
+      try {
+        speechRec.start();
+        isDictating = true;
+        btn.textContent = tr.dictateStop;
+        statusEl.textContent = tr.dictatingStatus;
+        statusEl.classList.remove("hidden");
+      } catch (e) {
+        alert(tr.speechUnsupported);
+      }
+    }
+
+    function stopDictationIfActive() {
+      if (speechRec && isDictating) {
+        try { speechRec.stop(); } catch (e) {}
+      }
+      isDictating = false;
+      document.getElementById("speechDictateBtn").textContent = t().dictateStart;
+      document.getElementById("voiceStatusText").classList.add("hidden");
+    }
+
+    // 🔴 現場錄音並直接送給 AI 聽原聲
+    function resetRecordingState() {
+      isRecording = false;
+      clearInterval(recordTimer);
+      recordSeconds = 0;
+      document.getElementById("liveRecordBtn").textContent = t().recordStart;
+      document.getElementById("voiceStatusText").classList.add("hidden");
+    }
+
+    async function toggleLiveRecording() {
+      const tr = t();
+      const errEl = document.getElementById("manualError");
+      errEl.classList.add("hidden");
+
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errEl.textContent = tr.micDenied;
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        stopDictationIfActive();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"];
+        const chosenMime = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+        audioChunks = [];
+        mediaRecorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach((tk) => tk.stop());
+          const mime = mediaRecorder.mimeType || chosenMime || "audio/mp4";
+          const blob = new Blob(audioChunks, { type: mime });
+          resetRecordingState();
+          sendLiveAudioBlob(blob, mime);
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        recordSeconds = 0;
+        const btn = document.getElementById("liveRecordBtn");
+        const statusEl = document.getElementById("voiceStatusText");
+        btn.textContent = tr.recordStop(0);
+        statusEl.textContent = tr.recordingStatus;
+        statusEl.classList.remove("hidden");
+
+        recordTimer = setInterval(() => {
+          recordSeconds += 1;
+          btn.textContent = tr.recordStop(recordSeconds);
+        }, 1000);
+      } catch (e) {
+        errEl.textContent = tr.micDenied;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function sendLiveAudioBlob(blob, mime) {
+      const tr = t();
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const btn = document.getElementById("btnManSubmit");
+      const errEl = document.getElementById("manualError");
+      btn.disabled = true;
+      btn.textContent = tr.saving;
+
+      const reader = new FileReader();
+      reader.onload = async function () {
+        try {
+          const student = document.getElementById("manStudent").value.trim() || currentStudent;
+          const res = await fetch(GAS_API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "analyze",
+              secret: secret,
+              student: student,
+              date: document.getElementById("manDate").value,
+              sessionType: document.getElementById("manType").value,
+              youtubeUrl: document.getElementById("manYoutubeAi").value.trim(),
+              viewStudent: INITIAL_STUDENT || "",
+              accessCode: INITIAL_CODE || secret,
+              fileName: mime.includes("webm") ? "live.webm" : "live.m4a",
+              mimeType: mime,
+              audioBase64: reader.result,
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+            throw new Error(data.error || "分析失敗");
+          }
+          allRecords = data.records || [data.record, ...allRecords];
+          if (data.students && data.students.length) studentList = data.students;
+          currentStudent = student;
+          closeManualModal();
+          renderAll();
+          openDetail(data.record.id);
+        } catch (err) {
+          errEl.textContent = err.message || String(err);
+          errEl.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = tr.btnManSubmitAi;
+        }
+      };
+      reader.readAsDataURL(blob);
+    }
+
+    async function submitManualModal() {
+      const tr = t();
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const errEl = document.getElementById("manualError");
+      const btn = document.getElementById("btnManSubmit");
+      errEl.classList.add("hidden");
+
+      const student = document.getElementById("manStudent").value.trim() || currentStudent;
+      const date = document.getElementById("manDate").value || getTodayHK();
+      const sessionType = document.getElementById("manType").value;
+
+      let payload;
+      if (manualTab === "ai") {
+        const text = document.getElementById("manTextInput").value.trim();
+        if (!text) {
+          errEl.textContent = "請先輸入文字或使用語音輸入。";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        payload = {
+          action: "analyzeText",
+          secret,
+          student,
+          date,
+          sessionType,
+          youtubeUrl: document.getElementById("manYoutubeAi").value.trim(),
+          text,
+          viewStudent: INITIAL_STUDENT || "",
+          accessCode: INITIAL_CODE || secret,
+        };
+      } else {
+        const summary = document.getElementById("dirSummary").value.trim();
+        if (!summary) {
+          errEl.textContent = "請填寫課堂摘要。";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        const worked = document.getElementById("dirWorked").value.split(/[,，]+/).map((s) => s.trim()).filter(Boolean);
+        payload = {
+          action: "createManual",
+          secret,
+          viewStudent: INITIAL_STUDENT || "",
+          accessCode: INITIAL_CODE || secret,
+          record: {
+            student,
+            date,
+            session_type: sessionType,
+            summary,
+            skills_detected: parseSkillTagsInput(document.getElementById("dirSkills").value),
+            key_takeaways: linesToArray(document.getElementById("dirTakeaways").value),
+            student_reflections: linesToArray(document.getElementById("dirReflections").value),
+            coach_feedback: linesToArray(document.getElementById("dirFeedback").value),
+            next_focus: document.getElementById("dirNextFocus").value.trim(),
+            youtube_url: document.getElementById("dirYoutube").value.trim(),
+            sparring_details: {
+              opponent_name: document.getElementById("dirOpponent").value.trim() || null,
+              score: document.getElementById("dirScore").value.trim() || null,
+              what_worked: worked,
+              why_lost: {
+                category: document.getElementById("dirLostCat").value || null,
+                detail: document.getElementById("dirLostDetail").value.trim() || null,
+              },
+              next_bout_strategy: document.getElementById("dirNextStrat").value.trim() || null,
+            },
+          },
+        };
+      }
+
+      btn.disabled = true;
+      btn.textContent = tr.saving;
+      try {
+        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "儲存失敗");
+        }
+        allRecords = data.records || [data.record, ...allRecords];
+        if (data.students && data.students.length) studentList = data.students;
+        currentStudent = student;
+        closeManualModal();
+        renderAll();
+        openDetail(data.record.id);
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = manualTab === "ai" ? tr.btnManSubmitAi : tr.btnManSubmitDirect;
+      }
+    }
+
+    // --- ✏️ 修改彈窗 ---
     function openEditModal(id) {
       const rec = allRecords.find((r) => r.id === id);
       if (!rec) return;
       const tr = t();
+
       document.getElementById("editModalTitle").textContent = tr.editTitle;
       document.getElementById("lblEditDate").textContent = tr.lblDate;
       document.getElementById("lblEditStudent").textContent = tr.lblStudent;
       document.getElementById("lblEditType").textContent = tr.lblType;
       document.getElementById("lblEditYoutube").textContent = tr.lblYoutube;
       document.getElementById("lblYoutubeHint").textContent = tr.youtubeHint;
+      document.getElementById("lblEditSkills").textContent = tr.lblEditSkills;
       document.getElementById("lblEditSummary").textContent = tr.lblSummary;
       document.getElementById("lblEditKeyTakeaways").textContent = tr.lblKeyTakeaways;
       document.getElementById("lblEditReflections").textContent = tr.lblReflections;
@@ -1166,15 +1814,19 @@
       document.getElementById("lblEditTranscript").textContent = tr.lblTranscript;
       document.getElementById("btnCancelEdit").textContent = tr.cancel;
       document.getElementById("btnSaveEdit").textContent = tr.save;
+
       document.getElementById("editType").innerHTML = `
         <option value="private">${esc(tr.sessionPrivate)}</option>
         <option value="group">${esc(tr.sessionGroup)}</option>
-        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
+      `;
+
       document.getElementById("editId").value = rec.id;
       document.getElementById("editDate").value = rec.date || "";
       document.getElementById("editStudent").value = rec.student || currentStudent;
       document.getElementById("editType").value = rec.session_type || "group";
       document.getElementById("editYoutube").value = rec.youtube_url || "";
+      document.getElementById("editSkills").value = formatSkillTagsForInput(rec.skills_detected);
       document.getElementById("editSummary").value = rec.summary || "";
       document.getElementById("editKeyTakeaways").value = (rec.key_takeaways || []).join("\n");
       document.getElementById("editReflections").value = (rec.student_reflections || []).join("\n");
@@ -1183,24 +1835,29 @@
       document.getElementById("editAiPrompt").value = rec.ai_reflection_prompt || "";
       document.getElementById("editTranscript").value = rec.raw_transcript || "";
       document.getElementById("editError").classList.add("hidden");
-      const m = document.getElementById("editModal");
-      m.classList.remove("hidden"); m.classList.add("flex");
+
+      const modal = document.getElementById("editModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
     }
 
     function closeEditModal() {
-      const m = document.getElementById("editModal");
-      m.classList.add("hidden"); m.classList.remove("flex");
+      const modal = document.getElementById("editModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
     }
 
     async function submitEditForm(e) {
       e.preventDefault();
       const tr = t();
-      const secret = getOrPromptSecret();
+      const secret = requireSecret();
       if (!secret) return;
+
       const saveBtn = document.getElementById("btnSaveEdit");
       const errEl = document.getElementById("editError");
       errEl.classList.add("hidden");
-      saveBtn.disabled = true; saveBtn.textContent = tr.saving;
+      saveBtn.disabled = true;
+      saveBtn.textContent = tr.saving;
 
       const id = document.getElementById("editId").value;
       const updates = {
@@ -1208,6 +1865,7 @@
         student: document.getElementById("editStudent").value.trim(),
         session_type: document.getElementById("editType").value,
         youtube_url: document.getElementById("editYoutube").value.trim(),
+        skills_detected: parseSkillTagsInput(document.getElementById("editSkills").value),
         summary: document.getElementById("editSummary").value.trim(),
         key_takeaways: linesToArray(document.getElementById("editKeyTakeaways").value),
         student_reflections: linesToArray(document.getElementById("editReflections").value),
@@ -1216,26 +1874,37 @@
         ai_reflection_prompt: document.getElementById("editAiPrompt").value.trim(),
         raw_transcript: document.getElementById("editTranscript").value.trim(),
       };
+
       try {
         const res = await fetch(GAS_API_URL, {
           method: "POST",
-          body: JSON.stringify({ action: "update", secret, id, updates, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || secret }),
+          body: JSON.stringify({
+            action: "update",
+            secret,
+            id,
+            updates,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
         });
         const data = await res.json();
         if (!data.ok) {
           if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
           throw new Error(data.error || "Update failed");
         }
+
         allRecords = data.records || allRecords;
         if (data.students && data.students.length) studentList = data.students;
         if (updates.student && studentList.indexOf(updates.student) !== -1) currentStudent = updates.student;
         closeEditModal();
         renderAll();
+        if (activeDetailId) openDetail(id);
       } catch (err) {
         errEl.textContent = err.message || String(err);
         errEl.classList.remove("hidden");
       } finally {
-        saveBtn.disabled = false; saveBtn.textContent = tr.save;
+        saveBtn.disabled = false;
+        saveBtn.textContent = tr.save;
       }
     }
 
@@ -1243,15 +1912,24 @@
       const tr = t();
       const pass = prompt(tr.askDeletePass(id));
       if (!pass) return;
+
       const errBox = document.getElementById("errorBox");
       errBox.classList.add("hidden");
+
       try {
         const res = await fetch(GAS_API_URL, {
           method: "POST",
-          body: JSON.stringify({ action: "delete", secret: pass, id, viewStudent: INITIAL_STUDENT || "", accessCode: INITIAL_CODE || pass }),
+          body: JSON.stringify({
+            action: "delete",
+            secret: pass,
+            id,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || pass,
+          }),
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Delete failed");
+
         allRecords = data.records || allRecords.filter((r) => r.id !== id);
         if (data.students && data.students.length) studentList = data.students;
         closeDetail();
@@ -1263,461 +1941,91 @@
       }
     }
 
-    // ========== 手動／語音輸入筆記 ==========
-    function openManualModal(tab = "ai", preselectedType = "") {
-      const tr = t();
-      document.getElementById("manualModalTitle").textContent = tr.manualTitle;
-      document.getElementById("manualTabAiBtn").textContent = tr.manualTabAi;
-      document.getElementById("manualTabDirectBtn").textContent = tr.manualTabDirect;
-
-      document.getElementById("lblMAiStudent").textContent = tr.lblStudent;
-      document.getElementById("lblMAiDate").textContent = tr.lblDate;
-      document.getElementById("lblMAiType").textContent = tr.lblType;
-      document.getElementById("lblMAiText").textContent = tr.lblMAiText;
-      document.getElementById("mAiText").placeholder = tr.aiTextPlaceholder;
-      document.getElementById("lblMAiYoutube").textContent = tr.lblYoutube;
-      document.getElementById("btnAiSpeech").textContent = tr.btnSpeechStart;
-      document.getElementById("btnAiRecord").textContent = tr.btnRecStart;
-      document.getElementById("btnAiCancel").textContent = tr.cancel;
-      document.getElementById("btnAiSubmit").textContent = tr.aiSubmit;
-
-      document.getElementById("mAiType").innerHTML = `
-        <option value="auto">${esc(tr.sessionAuto)}</option>
-        <option value="private">${esc(tr.sessionPrivate)}</option>
-        <option value="group">${esc(tr.sessionGroup)}</option>
-        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
-      document.getElementById("mAiStudent").value = currentStudent;
-      document.getElementById("mAiDate").value = todayStr();
-      document.getElementById("mAiText").value = "";
-      document.getElementById("mAiYoutube").value = "";
-      document.getElementById("mAiError").classList.add("hidden");
-      document.getElementById("mAiRecordStatus").classList.add("hidden");
-
-      document.getElementById("lblMDirStudent").textContent = tr.lblStudent;
-      document.getElementById("lblMDirDate").textContent = tr.lblDate;
-      document.getElementById("lblMDirType").textContent = tr.lblType;
-      document.getElementById("lblMDirSummary").textContent = tr.lblSummary;
-      document.getElementById("lblMDirSparringHeader").textContent = tr.dirSparringHeader;
-      document.getElementById("lblMDirOpponent").textContent = tr.lblOpponent;
-      document.getElementById("lblMDirScore").textContent = tr.lblScore;
-      document.getElementById("lblMDirWorked").textContent = tr.lblWorked;
-      document.getElementById("lblMDirLostCat").textContent = tr.lblLostCat;
-      document.getElementById("lblMDirLostDetail").textContent = tr.lblLostDetail;
-      document.getElementById("lblMDirStrategy").textContent = tr.lblStrategy;
-      document.getElementById("lblMDirTakeaways").textContent = tr.lblKeyTakeaways;
-      document.getElementById("lblMDirReflections").textContent = tr.lblReflections;
-      document.getElementById("lblMDirFeedback").textContent = tr.lblFeedback;
-      document.getElementById("lblMDirNextFocus").textContent = tr.lblNextFocus;
-      document.getElementById("lblMDirYoutube").textContent = tr.lblYoutube;
-      document.getElementById("btnDirCancel").textContent = tr.cancel;
-      document.getElementById("btnDirSubmit").textContent = tr.dirSubmit;
-
-      document.getElementById("mDirType").innerHTML = `
-        <option value="sparring">${esc(tr.sessionSparring)}</option>
-        <option value="private">${esc(tr.sessionPrivate)}</option>
-        <option value="group">${esc(tr.sessionGroup)}</option>`;
-      document.getElementById("mDirLostCat").innerHTML = tr.lostCats.map((c) => `<option value="${esc(c)}">${esc(c || "-")}</option>`).join("");
-      document.getElementById("mDirStudent").value = currentStudent;
-      document.getElementById("mDirDate").value = todayStr();
-      document.getElementById("mDirType").value = preselectedType || "sparring";
-      ["mDirSummary", "mDirOpponent", "mDirScore", "mDirWorked", "mDirLostDetail", "mDirStrategy", "mDirTakeaways", "mDirReflections", "mDirFeedback", "mDirNextFocus", "mDirYoutube"].forEach((id) => {
-        document.getElementById(id).value = "";
-      });
-      document.getElementById("mDirError").classList.add("hidden");
-      toggleDirectSparringFields();
-
-      switchManualTab(tab);
-      const modal = document.getElementById("manualModal");
-      modal.classList.remove("hidden"); modal.classList.add("flex");
-    }
-
-    function closeManualModal() {
-      stopSpeechAndMedia();
-      const modal = document.getElementById("manualModal");
-      modal.classList.add("hidden"); modal.classList.remove("flex");
-    }
-
-    function switchManualTab(tab) {
-      const aiBtn = document.getElementById("manualTabAiBtn");
-      const dirBtn = document.getElementById("manualTabDirectBtn");
-      const aiPanel = document.getElementById("manualAiPanel");
-      const dirPanel = document.getElementById("manualDirectPanel");
-      if (tab === "ai") {
-        aiBtn.className = "rounded-lg bg-white py-2 text-indigo-700 shadow-sm";
-        dirBtn.className = "rounded-lg py-2 text-slate-600 hover:text-slate-900";
-        aiPanel.classList.remove("hidden");
-        dirPanel.classList.add("hidden");
-      } else {
-        dirBtn.className = "rounded-lg bg-white py-2 text-slate-900 shadow-sm";
-        aiBtn.className = "rounded-lg py-2 text-slate-600 hover:text-slate-900";
-        dirPanel.classList.remove("hidden");
-        aiPanel.classList.add("hidden");
-      }
-    }
-
-    function toggleDirectSparringFields() {
-      const isSparring = document.getElementById("mDirType").value === "sparring";
-      document.getElementById("mDirSparringBox").classList.toggle("hidden", !isSparring);
-    }
-
-    function stopSpeechAndMedia() {
-      if (speechRec && isSpeechActive) { try { speechRec.stop(); } catch (e) {} }
-      isSpeechActive = false;
-      if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
-      if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch (e) {} }
-      if (mediaStream) { mediaStream.getTracks().forEach((tk) => tk.stop()); mediaStream = null; }
-    }
-
-    function toggleSpeechToText() {
-      const tr = t();
-      const errEl = document.getElementById("mAiError");
-      const btn = document.getElementById("btnAiSpeech");
-      errEl.classList.add("hidden");
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        errEl.textContent = tr.speechUnsupported;
-        errEl.classList.remove("hidden");
-        return;
-      }
-      if (isSpeechActive && speechRec) {
-        speechRec.stop();
-        return;
-      }
-      speechRec = new SR();
-      speechRec.lang = currentLang === "en" ? "en-US" : "zh-HK";
-      speechRec.continuous = true;
-      speechRec.interimResults = false;
-      speechRec.onresult = (event) => {
-        let added = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          if (event.results[i].isFinal) added += event.results[i][0].transcript;
-        }
-        if (added) {
-          const box = document.getElementById("mAiText");
-          box.value = (box.value ? box.value + "\n" : "") + added.trim();
-        }
-      };
-      speechRec.onerror = (ev) => {
-        errEl.textContent = "Speech error: " + ev.error;
-        errEl.classList.remove("hidden");
-      };
-      speechRec.onend = () => {
-        isSpeechActive = false;
-        btn.textContent = tr.btnSpeechStart;
-      };
-      isSpeechActive = true;
-      btn.textContent = tr.btnSpeechStop;
-      speechRec.start();
-    }
-
-    async function toggleDirectAudioRecord() {
-      const tr = t();
-      const errEl = document.getElementById("mAiError");
-      const statusEl = document.getElementById("mAiRecordStatus");
-      const btn = document.getElementById("btnAiRecord");
-      errEl.classList.add("hidden");
-
-      if (mediaRec && mediaRec.state === "recording") {
-        mediaRec.stop();
-        return;
-      }
-
-      const secret = getOrPromptSecret();
-      if (!secret) return;
-
-      try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mimePref = ["audio/mp4", "audio/webm", "audio/ogg"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
-        mediaRec = mimePref ? new MediaRecorder(mediaStream, { mimeType: mimePref }) : new MediaRecorder(mediaStream);
-        mediaChunks = [];
-        recordSeconds = 0;
-
-        mediaRec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) mediaChunks.push(ev.data); };
-        mediaRec.onstop = () => {
-          if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
-          if (mediaStream) { mediaStream.getTracks().forEach((tk) => tk.stop()); mediaStream = null; }
-          btn.textContent = tr.btnRecStart;
-          const mimeType = mediaRec.mimeType || "audio/mp4";
-          const blob = new Blob(mediaChunks, { type: mimeType });
-          if (blob.size === 0) return;
-
-          statusEl.textContent = tr.recUploading;
-          statusEl.classList.remove("hidden");
-
-          const reader = new FileReader();
-          reader.onload = async () => {
-            try {
-              const student = document.getElementById("mAiStudent").value.trim() || currentStudent;
-              const res = await fetch(GAS_API_URL, {
-                method: "POST",
-                body: JSON.stringify({
-                  action: "analyze",
-                  secret,
-                  student,
-                  date: document.getElementById("mAiDate").value,
-                  youtube_url: document.getElementById("mAiYoutube").value.trim(),
-                  viewStudent: INITIAL_STUDENT || "",
-                  accessCode: INITIAL_CODE || secret,
-                  fileName: mimeType.includes("mp4") ? "web_voice.m4a" : "web_voice.webm",
-                  mimeType,
-                  audioBase64: reader.result,
-                }),
-              });
-              const data = await res.json();
-              if (!data.ok) {
-                if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-                throw new Error(data.error || "Analyze failed");
-              }
-              allRecords = data.records || [data.record, ...allRecords];
-              if (data.students && data.students.length) studentList = data.students;
-              currentStudent = data.record.student || currentStudent;
-              closeManualModal();
-              renderAll();
-              openDetail(data.record.id);
-            } catch (err) {
-              statusEl.classList.add("hidden");
-              errEl.textContent = err.message || String(err);
-              errEl.classList.remove("hidden");
-            }
-          };
-          reader.readAsDataURL(blob);
-        };
-
-        mediaRec.start();
-        btn.textContent = tr.btnRecStop;
-        statusEl.textContent = tr.recRunning(0);
-        statusEl.classList.remove("hidden");
-        recordTimer = setInterval(() => {
-          recordSeconds += 1;
-          statusEl.textContent = tr.recRunning(recordSeconds);
-        }, 1000);
-      } catch (err) {
-        errEl.textContent = tr.recUnsupported + " (" + (err.message || err) + ")";
-        errEl.classList.remove("hidden");
-      }
-    }
-
-    async function submitManualAiForm(e) {
-      e.preventDefault();
-      const tr = t();
-      const errEl = document.getElementById("mAiError");
-      const btn = document.getElementById("btnAiSubmit");
-      errEl.classList.add("hidden");
-
-      const text = document.getElementById("mAiText").value.trim();
-      if (!text) {
-        errEl.textContent = tr.aiTextPlaceholder;
-        errEl.classList.remove("hidden");
-        return;
-      }
-      const secret = getOrPromptSecret();
-      if (!secret) return;
-
-      btn.disabled = true; btn.textContent = tr.aiSubmitting;
-      try {
-        const student = document.getElementById("mAiStudent").value.trim() || currentStudent;
-        const res = await fetch(GAS_API_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "analyzeText",
-            secret,
-            student,
-            date: document.getElementById("mAiDate").value,
-            session_type: document.getElementById("mAiType").value,
-            text,
-            youtube_url: document.getElementById("mAiYoutube").value.trim(),
-            viewStudent: INITIAL_STUDENT || "",
-            accessCode: INITIAL_CODE || secret,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok) {
-          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-          throw new Error(data.error || "Analyze text failed");
-        }
-        allRecords = data.records || [data.record, ...allRecords];
-        if (data.students && data.students.length) studentList = data.students;
-        currentStudent = data.record.student || currentStudent;
-        closeManualModal();
-        renderAll();
-        openDetail(data.record.id);
-      } catch (err) {
-        errEl.textContent = err.message || String(err);
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false; btn.textContent = tr.aiSubmit;
-      }
-    }
-
-    async function submitManualDirectForm(e) {
-      e.preventDefault();
-      const tr = t();
-      const errEl = document.getElementById("mDirError");
-      const btn = document.getElementById("btnDirSubmit");
-      errEl.classList.add("hidden");
-
-      const secret = getOrPromptSecret();
-      if (!secret) return;
-
-      btn.disabled = true; btn.textContent = tr.dirSubmitting;
-      const sType = document.getElementById("mDirType").value;
-      const recordPayload = {
-        student: document.getElementById("mDirStudent").value.trim() || currentStudent,
-        date: document.getElementById("mDirDate").value,
-        session_type: sType,
-        summary: document.getElementById("mDirSummary").value.trim(),
-        key_takeaways: linesToArray(document.getElementById("mDirTakeaways").value),
-        student_reflections: linesToArray(document.getElementById("mDirReflections").value),
-        coach_feedback: linesToArray(document.getElementById("mDirFeedback").value),
-        next_focus: document.getElementById("mDirNextFocus").value.trim(),
-        youtube_url: document.getElementById("mDirYoutube").value.trim(),
-        sparring_details: sType === "sparring" ? {
-          opponent_name: document.getElementById("mDirOpponent").value.trim() || null,
-          score: document.getElementById("mDirScore").value.trim() || null,
-          what_worked: linesToArray(document.getElementById("mDirWorked").value),
-          why_lost: {
-            category: document.getElementById("mDirLostCat").value || null,
-            detail: document.getElementById("mDirLostDetail").value.trim() || null,
-          },
-          next_bout_strategy: document.getElementById("mDirStrategy").value.trim() || null,
-        } : { opponent_name: null, score: null, what_worked: [], why_lost: { category: null, detail: null }, next_bout_strategy: null },
-      };
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "createManual",
-            secret,
-            record: recordPayload,
-            viewStudent: INITIAL_STUDENT || "",
-            accessCode: INITIAL_CODE || secret,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok) {
-          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-          throw new Error(data.error || "Save failed");
-        }
-        allRecords = data.records || [data.record, ...allRecords];
-        if (data.students && data.students.length) studentList = data.students;
-        currentStudent = data.record.student || currentStudent;
-        closeManualModal();
-        renderAll();
-        openDetail(data.record.id);
-      } catch (err) {
-        errEl.textContent = err.message || String(err);
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false; btn.textContent = tr.dirSubmit;
-      }
-    }
-
-    // ========== 列印系統 ==========
+    // --- 🖨️ 列印功能 ---
     function openPrintModal() {
       const tr = t();
-      const filteredList = getDisplayedRecords();
-      const sparringList = getStudentRecords().filter((r) => r.session_type === "sparring");
-      document.getElementById("printModalTitle").textContent = tr.printTitle;
-      document.getElementById("lblPrintScope").textContent = tr.lblPrintScope;
-      document.getElementById("lblPrintLevel").textContent = tr.lblPrintLevel;
-      document.getElementById("btnCancelPrint").textContent = tr.cancel;
-      document.getElementById("btnRunPrint").textContent = tr.btnRunPrint;
-
-      let scopeOpts = `<option value="list">${esc(tr.scopeCurrentList(filteredList.length))}</option>
-        <option value="sparring">${esc(tr.scopeSparringOnly(sparringList.length))}</option>`;
-      if (currentDetailId) {
-        scopeOpts = `<option value="detail">${esc(tr.scopeCurrentDetail)}</option>` + scopeOpts;
-      }
-      document.getElementById("printScope").innerHTML = scopeOpts;
-      document.getElementById("printDetailLevel").innerHTML = `
-        <option value="compact">${esc(tr.levelCompact)}</option>
-        <option value="tactics">${esc(tr.levelTactics)}</option>
-        <option value="full">${esc(tr.levelFull)}</option>`;
+      document.getElementById("printModalTitle").textContent = tr.printModalTitle;
+      document.getElementById("lblPrintCompact").textContent = tr.printCompact;
+      document.getElementById("lblPrintCompactDesc").textContent = tr.printCompactDesc;
+      document.getElementById("lblPrintStandard").textContent = tr.printStandard;
+      document.getElementById("lblPrintStandardDesc").textContent = tr.printStandardDesc;
+      document.getElementById("lblPrintFull").textContent = tr.printFull;
+      document.getElementById("lblPrintFullDesc").textContent = tr.printFullDesc;
+      document.getElementById("btnPrintCancel").textContent = tr.cancel;
+      document.getElementById("btnPrintConfirm").textContent = tr.printConfirm;
       const m = document.getElementById("printModal");
-      m.classList.remove("hidden"); m.classList.add("flex");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
     }
 
     function closePrintModal() {
       const m = document.getElementById("printModal");
-      m.classList.add("hidden"); m.classList.remove("flex");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
     }
 
-    function runPrint() {
+    function executePrint() {
       const tr = t();
-      const scope = document.getElementById("printScope").value;
-      const level = document.getElementById("printDetailLevel").value;
-      let list = [];
-      if (scope === "detail" && currentDetailId) {
-        const one = allRecords.find((r) => r.id === currentDetailId);
-        if (one) list = [one];
-      } else if (scope === "sparring") {
-        list = getStudentRecords().filter((r) => r.session_type === "sparring");
-      } else {
-        list = getDisplayedRecords();
-      }
+      const level = (document.querySelector('input[name="printLevel"]:checked') || {}).value || "standard";
+      const targets = activeDetailId
+        ? allRecords.filter((r) => r.id === activeDetailId)
+        : getDisplayedRecords();
 
-      const itemsHtml = list.map((rec) => {
-        const badge = getSessionBadge(rec.session_type).label;
-        const sp = rec.sparring_details || {};
-        const lost = sp.why_lost || {};
-        if (level === "tactics") {
+      const bodyHtml = targets
+        .map((rec) => {
+          const badge = getSessionBadge(rec.session_type);
+          const sp = rec.sparring_details || {};
           return `
-            <div class="border-b border-slate-300 py-3 space-y-1 text-xs break-inside-avoid">
-              <div class="font-bold text-sm">${esc(rec.date)}｜${esc(badge)}${sp.opponent_name ? `｜對手：${esc(sp.opponent_name)}` : ""}${sp.score ? `（${esc(sp.score)}）` : ""}</div>
-              <p>${esc(rec.summary)}</p>
-              ${(sp.what_worked || []).length ? `<p><strong>${esc(tr.whatWorked)}</strong> ${esc(sp.what_worked.join("；"))}</p>` : ""}
-              ${lost.detail ? `<p><strong>${esc(tr.whyLost(lost.category || "-"))}</strong>${esc(lost.detail)}</p>` : ""}
-              ${sp.next_bout_strategy ? `<p><strong>${esc(tr.nextBoutStrategy)}</strong>${esc(sp.next_bout_strategy)}</p>` : ""}
+            <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; margin-bottom:14px; page-break-inside:avoid;">
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                <strong>${esc(rec.date)} ｜ ${esc(badge.label)}</strong>
+                <span style="color:#64748b;">${esc(rec.student || currentStudent)}</span>
+              </div>
+              <p style="font-size:14px; font-weight:bold; margin:4px 0 8px;">${esc(rec.summary)}</p>
+              ${(rec.key_takeaways || []).length ? `<div style="font-size:12px; margin-bottom:6px;"><strong>${esc(tr.keyTakeaways)}：</strong><ul style="margin:2px 0 0 18px; list-style:disc;">${rec.key_takeaways.map((k) => `<li>${esc(k)}</li>`).join("")}</ul></div>` : ""}
+              ${rec.next_focus ? `<p style="font-size:12px; margin:4px 0;"><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</p>` : ""}
+              ${level !== "compact" ? `
+                ${(rec.student_reflections || []).length ? `<div style="font-size:12px; margin:6px 0;"><strong>${esc(tr.studentReflections)}：</strong><ul style="margin:2px 0 0 18px; list-style:disc;">${rec.student_reflections.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
+                ${(rec.coach_feedback || []).length ? `<div style="font-size:12px; margin:6px 0;"><strong>${esc(tr.coachFeedback)}：</strong><ul style="margin:2px 0 0 18px; list-style:disc;">${rec.coach_feedback.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
+                ${sp.opponent_name ? `<p style="font-size:12px; margin:6px 0;"><strong>${esc(tr.sparringTitle(sp.opponent_name))}</strong> (${esc(sp.score || "-")}) — ${esc((sp.why_lost && sp.why_lost.detail) || "")} / ${esc(sp.next_bout_strategy || "")}</p>` : ""}
+                ${rec.ai_reflection_prompt ? `<p style="font-size:12px; margin:6px 0;"><strong>${esc(tr.aiPromptTitle)}：</strong>${esc(rec.ai_reflection_prompt)}</p>` : ""}
+              ` : ""}
+              ${level === "full" ? `
+                ${(rec.skills_detected || []).length ? `<p style="font-size:11px; color:#475569; margin:6px 0;">Skills: ${esc(rec.skills_detected.map((s) => `${s.category}:${s.skill_name}`).join(" | "))}</p>` : ""}
+                ${rec.raw_transcript ? `<div style="font-size:11px; color:#334155; background:#f8fafc; padding:8px; border-radius:6px; margin-top:6px; white-space:pre-line;"><strong>${esc(tr.viewTranscript)}：</strong>\n${esc(rec.raw_transcript)}</div>` : ""}
+              ` : ""}
             </div>`;
-        }
-        const fullExtra = level === "full" ? `
-          ${rec.why_to_learn ? `<p><strong>${esc(tr.whyToLearn)}</strong>${esc(rec.why_to_learn)}</p>` : ""}
-          ${(rec.skills_detected || []).length ? `<p><strong>Skills:</strong> ${esc(rec.skills_detected.map((s) => `${s.category}:${s.skill_name}`).join("、"))}</p>` : ""}
-          ${(rec.coach_feedback || []).length ? `<p><strong>${esc(tr.coachFeedback)}：</strong>${esc(rec.coach_feedback.join("；"))}</p>` : ""}
-          ${sp.opponent_name ? `<p><strong>${esc(tr.sparringTitle(sp.opponent_name))}</strong>（${esc(sp.score || "-")}）— ${esc(sp.next_bout_strategy || "")}</p>` : ""}
-          ${rec.raw_transcript ? `<p class="whitespace-pre-line text-[11px] text-slate-600"><strong>Transcript:</strong> ${esc(rec.raw_transcript)}</p>` : ""}
-        ` : "";
-        return `
-          <div class="border-b border-slate-300 py-3 space-y-1 text-xs break-inside-avoid">
-            <div class="font-bold text-sm">${esc(rec.date)}｜${esc(badge)}</div>
-            <p class="font-semibold">${esc(rec.summary)}</p>
-            ${(rec.key_takeaways || []).length ? `<p><strong>${esc(tr.keyTakeaways)}：</strong>${esc(rec.key_takeaways.join("；"))}</p>` : ""}
-            ${(rec.student_reflections || []).length ? `<p><strong>${esc(tr.studentReflections)}：</strong>${esc(rec.student_reflections.join("；"))}</p>` : ""}
-            ${rec.next_focus ? `<p><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</p>` : ""}
-            ${fullExtra}
-          </div>`;
-      }).join("");
+        })
+        .join("");
 
       document.getElementById("printArea").innerHTML = `
-        <div class="mb-4 border-b-2 border-slate-800 pb-2">
-          <h1 class="text-xl font-bold">${esc(tr.appTitle)} — ${esc(currentStudent)}</h1>
-          <p class="text-xs text-slate-500">Printed: ${esc(todayStr())} (${list.length})</p>
-        </div>
-        ${itemsHtml || `<p class="text-sm">${esc(tr.emptyList(currentStudent))}</p>`}
-      `;
+        <h2 style="font-size:18px; font-weight:bold; margin-bottom:12px;">${esc(tr.appTitle)} - ${esc(currentStudent)} (${targets.length})</h2>
+        ${bodyHtml}`;
+
       closePrintModal();
-      setTimeout(() => window.print(), 150);
+      setTimeout(() => window.print(), 100);
     }
 
-    // ========== 初始化與上載 ==========
     function renderAll() {
       renderStaticLabels();
       renderTabs();
       renderToolbar();
       renderStats();
-      if (currentDetailId && !document.getElementById("detailView").classList.contains("hidden")) {
-        openDetail(currentDetailId);
+      if (activeDetailId && !document.getElementById("detailView").classList.contains("hidden")) {
+        openDetail(activeDetailId);
       } else {
         renderList();
       }
     }
 
     async function loadInitialData() {
+      if (GAS_API_URL.includes("貼上你條真實ID")) {
+        document.getElementById("listView").innerHTML =
+          `<p class="rounded-xl bg-red-50 p-4 text-sm text-red-700">${esc(t().loadFailed)}${esc(t().missingGasUrl)}</p>`;
+        return;
+      }
+
       try {
-        if (GAS_API_URL.includes("貼上你條真實ID")) {
-          throw new Error("尚未於 index.html 填入真實的 GAS_API_URL");
-        }
         const url = `${GAS_API_URL}?student=${encodeURIComponent(INITIAL_STUDENT)}&code=${encodeURIComponent(INITIAL_CODE)}`;
         const res = await fetch(url);
         const data = await res.json();
@@ -1745,8 +2053,11 @@
       const file = e.target.files[0];
       if (!file) return;
       const tr = t();
-      const secret = getOrPromptSecret();
-      if (!secret) { e.target.value = ""; return; }
+      const secret = requireSecret();
+      if (!secret) {
+        e.target.value = "";
+        return;
+      }
 
       const errBox = document.getElementById("errorBox");
       const btnText = document.getElementById("uploadBtnText");
@@ -1765,6 +2076,7 @@
               viewStudent: INITIAL_STUDENT || "",
               accessCode: INITIAL_CODE || secret,
               fileName: file.name,
+              fileDate: file.lastModified ? new Date(file.lastModified).toISOString() : "",
               mimeType: file.type,
               audioBase64: reader.result,
             }),
@@ -1796,6 +2108,3 @@
   </script>
 </body>
 </html>
-
-
-  
