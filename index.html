@@ -1090,11 +1090,11 @@
 
           return `
             <tr class="border-t ${theme.tableBorderClass} bg-white/85 align-top hover:bg-white">
-              <td class="whitespace-nowrap px-3 py-3 text-xs font-medium text-slate-700">${esc(rec.date)}</td>
-              <td class="whitespace-nowrap px-3 py-3">
-                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
+              <td class="w-px whitespace-nowrap px-2 py-3 text-[11px] font-medium text-slate-700">${esc(rec.date)}</td>
+              <td class="w-px whitespace-nowrap px-1.5 py-3">
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
               </td>
-              <td class="min-w-[240px] px-3 py-3 text-xs text-slate-800 space-y-2">
+              <td class="w-[52%] min-w-[210px] px-2.5 py-3 text-xs text-slate-800 space-y-2">
                 <ul class="list-disc space-y-1 pl-4">
                   ${takeaways.map((item) => `<li>${esc(item)}</li>`).join("")}
                 </ul>
@@ -1104,19 +1104,19 @@
                   <p class="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-600">${esc(rec.raw_transcript || tr.noTranscript)}</p>
                 </details>
               </td>
-              <td class="min-w-[210px] px-3 py-3 text-xs text-slate-800 space-y-1.5">
+              <td class="w-[48%] min-w-[190px] px-2.5 py-3 text-xs text-slate-800 space-y-1.5">
                 ${!hasReflections ? `<div class="text-[11px] italic text-slate-400">${esc(tr.noReflection)}</div>` : ""}
                 <ul class="list-disc space-y-1 pl-4">
                   ${reflectionItems.map((item) => `<li>${esc(item)}</li>`).join("")}
                 </ul>
                 ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
               </td>
-              <td class="whitespace-nowrap px-3 py-3">
+              <td class="w-px whitespace-nowrap px-2 py-3">
                 <div class="flex flex-col gap-1.5">
                   ${videoButtonHtml(rec)}
                   <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
-                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
-                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
+                  <button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>
+                  <button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>
                 </div>
               </td>
             </tr>`;
@@ -1125,14 +1125,14 @@
 
       return `
         <div class="overflow-x-auto rounded-xl border ${theme.tableBorderClass} bg-white/70 shadow-sm">
-          <table class="w-full min-w-[740px] border-collapse text-left">
+          <table class="w-full min-w-[600px] border-collapse text-left">
             <thead>
               <tr class="${theme.tableHeaderClass} text-xs font-bold">
-                <th class="px-3 py-2.5">${esc(tr.colDate)}</th>
-                <th class="px-3 py-2.5">${esc(tr.colType)}</th>
-                <th class="px-3 py-2.5">${esc(tr.colNotes)}</th>
-                <th class="px-3 py-2.5">${esc(tr.colReflection)}</th>
-                <th class="px-3 py-2.5">${esc(tr.colActions)}</th>
+                <th class="w-px whitespace-nowrap px-2 py-2.5">${esc(tr.colDate)}</th>
+                <th class="w-px whitespace-nowrap px-1.5 py-2.5">${esc(tr.colType)}</th>
+                <th class="w-[52%] px-2.5 py-2.5">${esc(tr.colNotes)}</th>
+                <th class="w-[48%] px-2.5 py-2.5">${esc(tr.colReflection)}</th>
+                <th class="w-px whitespace-nowrap px-2 py-2.5">${esc(tr.colActions)}</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
