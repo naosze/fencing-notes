@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>劍擊學習筆記｜Hailey &amp; Hayden</title>
+  <title>花劍學習筆記與腦地圖｜Hailey &amp; Hayden</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="./config.js"></script>
   <style>
@@ -19,11 +19,14 @@
     <!-- 頂部工具列 -->
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
       <div class="flex items-center gap-2">
-        <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 劍擊學習筆記</h1>
+        <h1 id="appTitle" class="text-lg font-bold text-slate-800">🤺 花劍學習筆記</h1>
         <span id="coachBadge" class="hidden rounded-full bg-amber-600 px-2.5 py-0.5 text-[11px] font-bold text-white"></span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <select id="identitySelect" onchange="changeIdentity(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2 py-1 text-xs font-semibold text-slate-800"></select>
+        <button onclick="openPreMatchModal()" id="preMatchTopBtn" class="hidden rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-amber-700">
+          🏆 賽前作戰
+        </button>
         <button onclick="openPrintModal()" id="printTopBtn" class="rounded-lg border border-slate-300 bg-white/85 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
           🖨️ 列印
         </button>
@@ -44,7 +47,7 @@
 
     <!-- 檔案夾主體 -->
     <div id="folderBody" class="rounded-b-2xl rounded-tr-2xl border border-pink-300 bg-[#FFF5F8] p-3.5 sm:p-5 shadow-sm space-y-3.5 transition-colors duration-200">
-      <!-- 操作列：並排（支援多選上載 + 手動新增 + 分享給教練） -->
+      <!-- 操作列 -->
       <div id="actionButtonsWrap" class="space-y-2">
         <div class="grid grid-cols-3 gap-2">
           <label id="uploadBtn" class="flex cursor-pointer items-center justify-center rounded-xl bg-pink-700 px-2 py-2.5 text-center text-xs sm:text-sm font-medium text-white hover:bg-pink-800 transition-colors">
@@ -59,10 +62,7 @@
           </button>
         </div>
 
-        <!-- 觀摩模式提示 -->
         <p id="viewerModeBanner" class="hidden rounded-lg bg-slate-100/90 px-3 py-1.5 text-xs text-slate-700"></p>
-
-        <!-- ⏳ 批次上載排隊進度面板 -->
         <div id="uploadQueueBox" class="hidden rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-2 shadow-sm"></div>
 
         <!-- 📤 分享給教練勾選 bar -->
@@ -78,7 +78,10 @@
         <p id="errorBox" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
       </div>
 
-      <!-- 單行迷你統計條 ＋ 可折疊詳細分佈與標籤庫 -->
+      <!-- 📌 思路 2：置頂常駐「Top 3 改善焦點」 -->
+      <section id="pinnedFocusSection" class="hidden rounded-xl border border-amber-300/80 bg-amber-50/85 px-3 py-2.5 space-y-2"></section>
+
+      <!-- 單行迷你統計條 ＋ 可折疊 7 大主幹與標籤庫 -->
       <section id="statsSection" class="hidden rounded-xl bg-pink-100/60 p-2.5 sm:p-3 ring-1 ring-pink-200 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div id="statsMiniBar" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
@@ -101,19 +104,20 @@
         </div>
       </section>
 
-      <!-- 視圖切換 + 篩選與搜尋 -->
+      <!-- 視圖切換（4 分頁：表格 / 卡片 / 對戰 / 🗺️ 腦地圖）+ 🌟精選 + 類型 + 搜尋 -->
       <div id="toolbarSection" class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex flex-wrap rounded-xl bg-white/80 p-1 ring-1 ring-slate-200/80 gap-0.5">
             <button id="viewTableBtn" onclick="setViewMode('table')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold"></button>
             <button id="viewCardsBtn" onclick="setViewMode('cards')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold"></button>
             <button id="viewBoutsBtn" onclick="setViewMode('bouts')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold"></button>
+            <button id="viewMindMapBtn" onclick="setViewMode('mindmap')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold"></button>
           </div>
 
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-1.5 min-w-[210px]">
-            <button id="starFilterBtn" onclick="toggleStarFilter()" class="rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"></button>
+          <div class="flex flex-wrap flex-1 items-center justify-end gap-1.5 min-w-[210px]">
+            <button id="starFilterBtn" onclick="toggleStarFilter()" class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition"></button>
             <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="rounded-lg border border-slate-300 bg-white/90 px-2 py-1.5 text-xs text-slate-700"></select>
-            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[175px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
+            <input id="searchInput" type="text" oninput="setSearchQuery(this.value)" class="w-full max-w-[180px] rounded-lg border border-slate-300 bg-white/90 px-2.5 py-1.5 text-xs text-slate-800" />
           </div>
         </div>
         <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5 text-xs"></div>
@@ -122,39 +126,52 @@
       <!-- 單筆完整詳情頁 -->
       <div id="detailView" class="hidden space-y-4"></div>
 
-      <!-- 清單／表格／對戰系統主顯示區 -->
+      <!-- 主顯示區 -->
       <div id="listView" class="space-y-3">
         <p class="py-6 text-center text-sm text-slate-500">載入紀錄中...</p>
       </div>
     </div>
   </div>
 
-  <!-- 🔗 拼合重複對手戰績彈窗 -->
-  <div id="mergeOpponentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+  <!-- 🏆 賽前作戰總樞紐 Modal（思路 1 雞精卡 ＋ 思路 4 10分鐘熱身 Checklist） -->
+  <div id="preMatchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-3 sm:p-4">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="preMatchTitle" class="text-base font-bold text-slate-900"></h3>
+        <button onclick="closePreMatchModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <button id="pmTabPlanBtn" onclick="setPreMatchTab('plan')" class="rounded-lg py-2 transition"></button>
+        <button id="pmTabChecklistBtn" onclick="setPreMatchTab('checklist')" class="rounded-lg py-2 transition"></button>
+      </div>
+
+      <div id="pmPlanPanel" class="space-y-3 text-xs"></div>
+      <div id="pmChecklistPanel" class="hidden space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 🔗 重複對手／重複技術拼合 Modal -->
+  <div id="mergeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
     <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
         <h3 id="mergeModalTitle" class="text-base font-bold text-slate-900"></h3>
-        <button onclick="closeMergeOpponentModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
+        <button onclick="closeMergeModal()" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">✕</button>
       </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <p id="lblMergeStep1" class="mb-1.5 font-semibold text-slate-700"></p>
-          <div id="mergeSourceList" class="max-h-44 overflow-y-auto space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5"></div>
-        </div>
-        <div>
-          <label id="lblMergeStep2" class="mb-1 block font-semibold text-slate-700"></label>
-          <select id="mergeTargetPreset" onchange="if(this.value) document.getElementById('mergeTargetInput').value=this.value;" class="mb-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700"></select>
-          <input id="mergeTargetInput" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
-        </div>
-        <label class="flex items-start gap-2 rounded-xl bg-amber-50/80 p-2.5 text-amber-950 ring-1 ring-amber-200 cursor-pointer">
-          <input id="mergeSaveAliasChk" type="checkbox" checked class="mt-0.5 accent-amber-700" />
-          <span id="lblMergeSaveAlias"></span>
-        </label>
-        <p id="mergeOpponentErr" class="hidden rounded-lg bg-red-50 p-2 text-red-700"></p>
+      <p id="mergeModalDesc" class="text-xs text-slate-600"></p>
+      <div class="space-y-2 text-xs">
+        <div id="lblMergeFrom" class="font-bold text-slate-800"></div>
+        <div id="mergeFromList" class="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5"></div>
       </div>
+      <div class="space-y-1.5 text-xs">
+        <label id="lblMergeTo" class="block font-bold text-slate-800"></label>
+        <input id="mergeToInput" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <div id="mergeQuickPick" class="flex flex-wrap gap-1"></div>
+      </div>
+      <p id="mergeError" class="hidden rounded-lg bg-red-50 p-2 text-xs text-red-700"></p>
       <div class="flex justify-end gap-2 border-t border-slate-200 pt-3">
-        <button onclick="closeMergeOpponentModal()" id="btnMergeCancel" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"></button>
-        <button onclick="submitMergeOpponents()" id="btnMergeSubmit" class="rounded-lg bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"></button>
+        <button onclick="closeMergeModal()" id="btnMergeCancel" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700"></button>
+        <button onclick="submitMerge()" id="btnMergeConfirm" class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"></button>
       </div>
     </div>
   </div>
@@ -210,7 +227,7 @@
         </div>
         <div>
           <label id="lblDirSkills" class="mb-1 block font-semibold text-slate-700"></label>
-          <input id="dirSkills" type="text" placeholder="步法與距離:交叉步★, 複合進攻與假動作:繞劍 (Disengage)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input id="dirSkills" type="text" placeholder="進攻系統:繞劍 (Disengage)★, 進攻權與裁判判罰:停頓斷權" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
           <p id="lblDirSkillsHint" class="mt-1 text-[11px] text-slate-500"></p>
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -423,9 +440,26 @@
 
     if (URL_ME) localStorage.setItem("fencing_identity", URL_ME);
 
+    const FOIL_7_BRANCHES = [
+      { id: "步法與距離", en: "Footwork & Distance", icon: "👟", color: "border-sky-300 bg-sky-50/70 text-sky-950", badge: "bg-sky-100 text-sky-800" },
+      { id: "劍身控制與奪劍", en: "Actions on the Blade", icon: "🤺", color: "border-violet-300 bg-violet-50/70 text-violet-950", badge: "bg-violet-100 text-violet-800" },
+      { id: "進攻系統", en: "Offensive Actions", icon: "⚡", color: "border-rose-300 bg-rose-50/70 text-rose-950", badge: "bg-rose-100 text-rose-800" },
+      { id: "防守與還擊", en: "Defense & Riposte", icon: "🛡️", color: "border-emerald-300 bg-emerald-50/70 text-emerald-950", badge: "bg-emerald-100 text-emerald-800" },
+      { id: "進階戰術與時機", en: "Tactics, Timing & Tempo", icon: "🧠", color: "border-indigo-300 bg-indigo-50/70 text-indigo-950", badge: "bg-indigo-100 text-indigo-800" },
+      { id: "進攻權與裁判判罰", en: "Right of Way & Rules", icon: "⚖️", color: "border-amber-400 bg-amber-50/85 text-amber-950", badge: "bg-amber-200 text-amber-950" },
+      { id: "心理素質與身體管理", en: "Mental & Physical", icon: "🧘", color: "border-teal-300 bg-teal-50/70 text-teal-950", badge: "bg-teal-100 text-teal-800" },
+    ];
+
+    const COMBAT_CONTEXTS = [
+      { id: "主動進攻", en: "Active Attack (Scoring)", icon: "⚔️", color: "border-rose-300 bg-rose-50/75 text-rose-950" },
+      { id: "應對快衝與防守", en: "Fast Rush & Defense", icon: "🛡️", color: "border-emerald-300 bg-emerald-50/75 text-emerald-950" },
+      { id: "關鍵分與節奏心態", en: "Clutch Points & Tempo", icon: "⚖️", color: "border-amber-300 bg-amber-50/80 text-amber-950" },
+    ];
+
     let isCoachMode = URL_MODE === "coach";
     let allRecords = [];
     let studentList = ["Hailey", "Hayden"];
+    let studentHubs = {};
     let currentStudent = INITIAL_STUDENT || localStorage.getItem("fencing_identity") || "Hailey";
     if (currentStudent === "admin") currentStudent = "Hailey";
     let activeIdentity = localStorage.getItem("fencing_identity") || currentStudent;
@@ -433,24 +467,45 @@
     let currentLang = localStorage.getItem("fencing_ui_lang") || "zh";
     let currentView = localStorage.getItem("fencing_view_mode") || "table";
     let currentTypeFilter = "";
-    let starOnlyFilter = false;
     let currentCategoryFilter = "";
     let selectedSkillTag = "";
+    let starFilterOnly = false;
     let tagOnlyNew = false;
     let statsExpanded = false;
     let searchQuery = "";
     let selectedOpponent = "";
     let activeDetailId = "";
 
+    // 腦地圖 UI 狀態
+    let mindMapPerspective = "7branches"; // 7branches | contexts | row
+    let mindMapHorizontal = false;
+    let mindMapPreCompOnly = false;
+    let mindMapShowMastered = false;
+    let backfillRunning = false;
+    let backfillStatusMsg = "";
+
+    // 賽前作戰 Modal 狀態
+    let preMatchTab = "plan";
+    let preMatchScope = "recent8";
+    let preMatchOpponents = [];
+
+    // 拼合 Modal 狀態
+    let mergeMode = "opponents"; // opponents | skills
+    let mergeCandidateList = [];
+
+    // 分享勾選 & 批次排隊
     let isShareSelectMode = false;
     let selectedShareIds = [];
     let uploadQueue = [];
 
+    // 安全索引表（防止特殊字元破壞 inline onclick）
     let renderedCategories = [];
     let renderedSkillTags = [];
     let renderedOpponents = [];
-    let renderedOpponentCounts = {};
+    let renderedPointKeys = [];
+    let renderedSkillNamesForPin = [];
 
+    // 語音聽寫與即時錄音狀態
     let manualTab = "ai";
     let speechRec = null;
     let isDictating = false;
@@ -462,9 +517,10 @@
 
     const I18N = {
       zh: {
-        appTitle: "🤺 劍擊學習筆記",
+        appTitle: "🤺 花劍學習筆記",
         coachBadge: "🏅 教練模式",
-        coachModeBanner: "🏅 目前為「教練檢視模式」：僅顯示家長分享的課堂紀錄，您可查閱重點、反思與影片並留下「教練評語」，無法刪除或修改學生原筆記。",
+        coachModeBanner: "🏅 目前為「教練檢視模式」：僅顯示家長分享的課堂紀錄，您可查閱重點、反思、進攻權判決與影片並留下「教練評語」，無法刪除或修改學生原筆記。",
+        preMatchTop: "🏆 賽前作戰",
         printTop: "🖨️ 列印",
         refresh: "🔄",
         uploadBtn: "🎙️ 上載錄音",
@@ -479,22 +535,27 @@
         loadFailed: "載入失敗：",
         missingConfigBanner: "尚未設定 GAS_API_URL。請於 GitHub 建立 config.js 或直接於下方貼上一次您的 /exec 網址（將永久記住於本機）：",
         saveApiUrlBtn: "儲存網址並載入",
+        pinnedTitle: "📌 目前集中改善（最多 3 條）",
+        pinnedAddBtn: "+ 新增口訣",
+        pinnedAddPrompt: "請輸入要置頂提醒自己的改善口訣（簡短有力）：",
+        pinnedEmpty: "尚未釘選改善目標，可按「+ 新增口訣」或在筆記中點「📌」置頂。",
+        pinnedLimitWarn: "目前已有 3 條集中目標，建議先將已改善的打勾「✅」完成再加新目標。",
+        pinnedDoneBtn: "✅ 已改好",
+        pinNoteFocusTitle: "釘選下次焦點到頂部",
+        pinnedSuccess: "已釘選到頂部「目前集中改善」！",
         statsMiniPrefix: (n) => `📊 共 ${n} 堂：`,
-        statsToggleOpen: "▴ 收合技術與標籤",
-        statsToggleClosed: (n) => `▾ 技術分佈與標籤 (${n})`,
+        statsToggleOpen: "▴ 收合 7 大主幹與標籤",
+        statsToggleClosed: (n) => `▾ 7 大主幹與標籤 (${n})`,
         sessionPrivate: "個人課",
         sessionGroup: "團體課",
         sessionSparring: "實戰",
         shortPrivate: "👤 個",
         shortGroup: "👥 團",
         shortSparring: "⚔️ 戰",
-        starFilterBtn: "🌟 精選",
-        starChip: "🌟 星標精選",
-        starTitleOn: "已加星標（點擊取消）",
-        starTitleOff: "點擊加上 🌟 星標",
         sessionAuto: "自動判斷（由 AI 辨識）",
         allTypes: "全部類型",
-        skillDistribution: "技術分類分佈（點擊分類篩選）",
+        starFilterLabel: "🌟 精選",
+        skillDistribution: "7 大花劍主幹分佈（點擊主幹篩選）",
         timesUnit: "次",
         skillTagsHeading: "🏷️ 累計技術標籤庫（點擊標籤查看學過哪幾堂）",
         tagAll: "全部技術",
@@ -503,20 +564,25 @@
         skillTimelineTitle: (name, n) => `📌「${name}」學習歷程（共 ${n} 堂）`,
         clearFilter: "✕ 清除篩選",
         chipType: "類型",
-        chipCategory: "分類",
+        chipCategory: "主幹",
         chipSkill: "技術",
+        chipStar: "🌟 精選",
         viewTable: "📋 表格",
         viewCards: "🗂️ 卡片",
         viewBouts: "⚔️ 對戰",
+        viewMindMap: "🗺️ 腦地圖",
         searchPlaceholder: "搜尋關鍵字、對手或日期...",
         colDateType: "日期/類",
         colNotes: "內容重點（含折疊全文）",
-        colReflection: "學生反思",
+        colReflection: "學生反思 & 進攻權",
         colActions: "操作",
         expandTranscript: "展開完整錄音原文",
         noTranscript: "尚無逐字稿",
         noReflection: "錄音未提及明確反思，以下為綜合重點：",
         aiGuidePrefix: "助教引導：",
+        rowBoxTitle: "⚖️ 進攻權判決解析：",
+        rowRulePrefix: "判決原因：",
+        rowTakeawayPrefix: "下次應對：",
         coachCommentHeader: "🏅 教練評語：",
         btnCoachComment: "💬 留評語",
         btnVideo: "🎬 片",
@@ -561,16 +627,59 @@
         boutsEmpty: "尚未有包含對手名稱的實戰紀錄。",
         boutsAllOpponents: "全部對手",
         boutsCount: (o, n) => `與「${o}」的過往對戰紀錄（共 ${n} 場）`,
-        mergeModalTitle: "🔗 手動拼合重複對手戰績",
-        mergeStep1: "1. 勾選要拼合的重複名稱（可多選）：",
-        mergeStep2: "2. 選擇或輸入統一後的「對手主名稱」：",
-        mergePresetOpt: "（可從現有對手快速帶入，或直接於下方輸入）",
-        mergeTargetPh: "例如：陳梓喬 或 Ocean",
-        mergeSaveAlias: "同時記住此別名規則（日後新錄音出現相同寫法時，自動歸入同一位對手）",
-        mergeNeedSource: "請至少勾選 1 個要拼合的對手名稱。",
-        mergeNeedTarget: "請輸入拼合後的統一主名稱。",
-        mergeSubmitBtn: "確認拼合",
-        mergeDone: (n, target) => `完成拼合！已更新 ${n} 筆戰績紀錄至「${target}」。`,
+        mergeOppTitle: "🔗 手動拼合重複對手戰績",
+        mergeOppDesc: "如果錄音將同一位對手寫成不同名字（例如 梓喬 / Cyrus），可在此勾選並統一併入同一個主名稱。",
+        mergeOppFromLbl: "1. 勾選要合併的舊名稱（可多選）：",
+        mergeOppToLbl: "2. 統一後的對手主名稱：",
+        mergeOppDone: (n, to) => `已成功拼合 ${n} 堂戰績到「${to}」，未來錄音亦會自動對齊！`,
+        mergeSkillTitle: "🔗 合併腦地圖重複招式",
+        mergeSkillDesc: "若腦地圖中出現同一技術的相似名稱，可在此勾選並合併成單一招式節點。",
+        mergeSkillFromLbl: "1. 勾選要合併的重複招式：",
+        mergeSkillToLbl: "2. 統一後的招式名稱：",
+        mergeSkillDone: (to) => `已將所選招式合併至「${to}」！`,
+        mmPersp7: "🌳 7 大花劍主幹",
+        mmPerspCtx: "🎯 臨場 3 情境武器庫",
+        mmPerspRow: "⚖️ 進攻權判決追蹤",
+        mmHorizontal: "🗺️ 橫向腦圖全覽",
+        mmListMode: "📱 樹狀展開檢視",
+        mmPreCompOnly: "🏆 只看賽前聚焦",
+        mmShowMastered: (n) => `👁️ 顯示已掌握 (${n})`,
+        mmBackfillBtn: "🔄 導入歷史筆記",
+        mmMergeSkillBtn: "🔗 合併重複招式",
+        mmBackfillPrompt: (n) => `偵測到 ${n} 堂歷史筆記尚未拆解出「7 大花劍主幹知識點」或進攻權分析，按右上角「🔄 導入歷史筆記」即可一鍵整理上圖！`,
+        mmBackfillRunning: (done, left) => `⏳ 正在將歷史筆記歸類進 7 大花劍腦地圖（已處理 ${done} 堂，剩餘 ${left} 堂）...`,
+        mmBackfillDone: "🎉 所有歷史筆記已全部歸類完成！",
+        mmPointMastered: "✅ 已掌握",
+        mmPointRestore: "↩️ 恢復學習",
+        mmPinSkill: "📌 賽前聚焦",
+        mmUnpinSkill: "📌 已聚焦",
+        mmNoData: "目前篩選條件下尚無腦地圖資料。上載錄音或按「🔄 導入歷史筆記」即可開始累積！",
+        mmRowEmpty: "目前尚未記錄到「進攻權 / 雙燈 / 斷權」相關分析。之後錄實戰檢討時提及雙燈、被判得分、停頓或格擋奪權，AI 會自動提取到此！",
+        pmTitle: "🏆 賽前作戰總樞紐",
+        pmTabPlan: "⚔️ 賽前作戰雞精卡",
+        pmTabChecklist: "✅ 10 分鐘熱身 Checklist",
+        pmScopeRecent: "最近 8 堂",
+        pmScopeStarred: "🌟 只分析星標筆記",
+        pmScopeAll: "近 20 堂全面整理",
+        pmOpponentsLbl: "預期會遇到的對手（選填，可多選）：",
+        pmGenerateBtn: "✨ 生成／更新賽前雞精卡",
+        pmPrintPlanBtn: "🖨️ 列印一頁雞精卡",
+        pmGenerating: "⏳ AI 正在濃縮戰術與進攻權提點...",
+        pmNoPlanYet: "尚未生成過賽前作戰雞精卡。選擇上方範圍後按「✨ 生成／更新賽前雞精卡」，生成後會自動儲存於 Google Sheet，比賽當日秒開免重跑！",
+        pmGeneratedAt: (dt, sc) => `最後更新：${dt} ｜ 範圍：${sc}`,
+        pmWeapons: "⚔️ 我的 3 個得分王牌",
+        pmTraps: "🚨 必須戒掉的 2 個失分地雷",
+        pmRow: "⚖️ 花劍進攻權關鍵提點",
+        pmMental: "🧘 上劍道前 3 句心理口訣",
+        pmOppCheat: "🎯 針對對手破局小抄",
+        pmChecklistTitle: "✅ 賽前 10 分鐘身體與專注儀式（上場前逐項打勾）",
+        pmChecklistReset: "🔄 重設全部勾選",
+        pmDefaultDrills: ["距離控制與步法節奏熱身（前後滑步＋交叉步 2 分鐘）", "近距離直接刺與繞劍點刺定點練習（各 10 劍）"],
+        pmMentalChecks: [
+          "第一分試探策略想好了嗎？（先試距觀察，不要盲目衝撞）",
+          "若對方節奏很快，我準備好用什麼方法拖慢？（停頓／退一步拉開／壓劍）",
+          "已準備好全神貫注看對手動作與手臂，而非只顧自己出劍嗎？",
+        ],
         coachModalTitle: "🏅 留下教練評語",
         lblCoachAuthor: "教練稱呼",
         coachAuthorDefault: "教練",
@@ -596,8 +705,8 @@
         micDenied: "無法開啟麥克風權限。",
         lblManYoutubeAi: "🎬 YouTube 影片連結（選填）",
         lblDirSummary: "課堂摘要（必填）",
-        lblDirSkills: "技術標籤（選填，格式：分類:招式名，新招加 ★）",
-        lblDirSkillsHint: "六大分類：步法與距離、直接進攻、複合進攻與假動作、防守與還擊、進階戰術、規則與實戰思維（逗號分隔）",
+        lblDirSkills: "技術標籤（格式：7大主幹:招式名，新招加 ★）",
+        lblDirSkillsHint: "7大花劍主幹：步法與距離、劍身控制與奪劍、進攻系統、防守與還擊、進階戰術與時機、進攻權與裁判判罰、心理素質與身體管理",
         lblDirTakeaways: "學習重點（每行一項）",
         lblDirReflections: "學生反思（每行一項）",
         lblDirFeedback: "教練指導建議（每行一項）",
@@ -617,7 +726,7 @@
         lblType: "課堂類型",
         lblYoutube: "🎬 YouTube 影片連結",
         youtubeHint: "Private 影片須教練／學生裝置登入獲授權 YouTube 帳號；Unlisted 則可直接觀看。",
-        lblEditSkills: "技術標籤（分類:招式名，逗號分隔，新招加 ★）",
+        lblEditSkills: "技術標籤（7大主幹:招式名，逗號分隔，新招加 ★）",
         lblSummary: "課堂摘要",
         lblKeyTakeaways: "內容重點（每行一項）",
         lblReflections: "學生反思摘錄（每行一項）",
@@ -631,22 +740,23 @@
         printCompact: "精簡版（賽前速覽）",
         printCompactDesc: "日期、類型、摘要、學習重點、下次焦點",
         printStandard: "標準版（日常重溫）",
-        printStandardDesc: "加上學生反思、教練指導建議、實戰分析與評語",
+        printStandardDesc: "加上學生反思、進攻權分析、實戰分析與教練評語",
         printFull: "完整版（存檔詳錄）",
         printFullDesc: "包含全部欄位、技術標籤及完整語音逐字稿",
         printConfirm: "產生列印頁",
         newSkillBadge: " ★新技術",
       },
       en: {
-        appTitle: "🤺 Fencing Notes",
+        appTitle: "🤺 Foil Fencing Notes",
         coachBadge: "🏅 Coach View",
-        coachModeBanner: "🏅 Coach View Mode: Viewing shared lessons only. You can read notes, watch videos, and leave Coach Comments. Deleting or editing student notes is disabled.",
+        coachModeBanner: "🏅 Coach View Mode: Viewing shared lessons only. You can read notes, RoW analysis, watch videos, and leave Coach Comments. Deleting or editing notes is disabled.",
+        preMatchTop: "🏆 Pre-Match",
         printTop: "🖨️ Print",
         refresh: "🔄",
         uploadBtn: "🎙️ Upload Audio",
         manualAddBtn: "✍️ Add Note",
         shareBtn: "📤 Share Coach",
-        viewerReadOnlyBanner: (me, tab) => `👀 View-Only: Signed in as ${me}. Viewing ${tab}'s notes is read-only; switch to ${me}'s tab or select Parent Admin above to edit.`,
+        viewerReadOnlyBanner: (me, tab) => `👀 View-Only: Signed in as ${me}. Viewing ${tab}'s notes is read-only; switch to ${me}'s tab or Parent Admin above to edit.`,
         identityAdmin: "👑 Parent (Edit All)",
         identityAs: (s) => `👤 I am ${s}`,
         addStudent: "+ Add",
@@ -655,22 +765,27 @@
         loadFailed: "Load failed: ",
         missingConfigBanner: "GAS_API_URL is not configured yet. Create config.js on GitHub or paste your /exec URL below once (saved locally):",
         saveApiUrlBtn: "Save URL & Load",
+        pinnedTitle: "📌 Top 3 Current Focuses",
+        pinnedAddBtn: "+ Add Cue",
+        pinnedAddPrompt: "Enter a short reminder cue to pin at the top:",
+        pinnedEmpty: "No active pinned focuses yet. Tap '+ Add Cue' or pin from any lesson.",
+        pinnedLimitWarn: "You already have 3 active focuses. Complete one with '✅' before adding another.",
+        pinnedDoneBtn: "✅ Done",
+        pinNoteFocusTitle: "Pin next focus to top",
+        pinnedSuccess: "Pinned to Top 3 Current Focuses!",
         statsMiniPrefix: (n) => `📊 ${n} Sessions:`,
-        statsToggleOpen: "▴ Hide Skills & Tags",
-        statsToggleClosed: (n) => `▾ Skills & Tags (${n})`,
+        statsToggleOpen: "▴ Hide 7 Branches & Tags",
+        statsToggleClosed: (n) => `▾ 7 Branches & Tags (${n})`,
         sessionPrivate: "Private",
         sessionGroup: "Group",
         sessionSparring: "Sparring",
         shortPrivate: "👤 Pri",
         shortGroup: "👥 Grp",
         shortSparring: "⚔️ Spa",
-        starFilterBtn: "🌟 Starred",
-        starChip: "🌟 Starred Only",
-        starTitleOn: "Starred (Tap to unstar)",
-        starTitleOff: "Tap to star 🌟",
         sessionAuto: "Auto-detect (AI)",
         allTypes: "All Types",
-        skillDistribution: "Skill Category Distribution (Tap to filter)",
+        starFilterLabel: "🌟 Starred",
+        skillDistribution: "7 Foil Branches Distribution (Tap to filter)",
         timesUnit: "x",
         skillTagsHeading: "🏷️ Cumulative Skill Tags (Tap to see sessions)",
         tagAll: "All",
@@ -679,20 +794,25 @@
         skillTimelineTitle: (name, n) => `📌 "${name}" History (${n} sessions)`,
         clearFilter: "✕ Clear",
         chipType: "Type",
-        chipCategory: "Category",
+        chipCategory: "Branch",
         chipSkill: "Skill",
+        chipStar: "🌟 Starred",
         viewTable: "📋 Table",
         viewCards: "🗂️ Cards",
         viewBouts: "⚔️ Bouts",
+        viewMindMap: "🗺️ Mind Map",
         searchPlaceholder: "Search keyword, opponent, date...",
         colDateType: "Date/Type",
         colNotes: "Key Notes & Transcript",
-        colReflection: "Reflection",
+        colReflection: "Reflection & Priority",
         colActions: "Actions",
         expandTranscript: "Expand Full Transcript",
         noTranscript: "No transcript",
         noReflection: "No explicit self-reflection; key takeaways:",
         aiGuidePrefix: "Prompt: ",
+        rowBoxTitle: "⚖️ Right of Way Analysis:",
+        rowRulePrefix: "Referee Logic: ",
+        rowTakeawayPrefix: "Next Time: ",
         coachCommentHeader: "🏅 Coach Comment:",
         btnCoachComment: "💬 Comment",
         btnVideo: "🎬 Video",
@@ -737,15 +857,59 @@
         boutsEmpty: "No sparring records with opponent names yet.",
         boutsAllOpponents: "All Opponents",
         boutsCount: (o, n) => `Bouts vs "${o}" (${n})`,
-        mergeModalTitle: "🔗 Merge Duplicate Opponents",
-        mergeStep1: "1. Select duplicate opponent names to merge:",
-        mergeStep2: "2. Choose or enter unified target name:",
-        mergePresetOpt: "(Pick existing name or type below)",
-        mergeTargetPh: "e.g. Ocean",
-        mergeSaveAlias: "Remember alias rule for future voice memos",
-        mergeNeedSource: "Select at least 1 opponent name to merge.",
-        mergeNeedTarget: "Enter a unified opponent name.",
-        mergeDone: (n, target) => `Merged! Updated ${n} record(s) to "${target}".`,
+        mergeOppTitle: "🔗 Merge Duplicate Opponents",
+        mergeOppDesc: "Select misspelled or nickname variants of the same opponent to merge all their bout history under one canonical name.",
+        mergeOppFromLbl: "1. Select names to merge:",
+        mergeOppToLbl: "2. Unified opponent name:",
+        mergeOppDone: (n, to) => `Merged ${n} record(s) into "${to}"!`,
+        mergeSkillTitle: "🔗 Merge Duplicate Skills",
+        mergeSkillDesc: "Select duplicate skill names in your Mind Map to combine under one unified node.",
+        mergeSkillFromLbl: "1. Select skill names to merge:",
+        mergeSkillToLbl: "2. Unified skill name:",
+        mergeSkillDone: (to) => `Merged selected skills into "${to}"!`,
+        mmPersp7: "🌳 7 Foil Branches",
+        mmPerspCtx: "🎯 3 Combat Contexts",
+        mmPerspRow: "⚖️ Right of Way Log",
+        mmHorizontal: "🗺️ Horizontal Map",
+        mmListMode: "📱 Tree List View",
+        mmPreCompOnly: "🏆 Pre-Match Focus",
+        mmShowMastered: (n) => `👁️ Show Mastered (${n})`,
+        mmBackfillBtn: "🔄 Import Old Notes",
+        mmMergeSkillBtn: "🔗 Merge Skills",
+        mmBackfillPrompt: (n) => `${n} past session(s) haven't been structured into the 7 Foil Branches Mind Map yet. Tap '🔄 Import Old Notes' to auto-organize them!`,
+        mmBackfillRunning: (done, left) => `⏳ Organizing past notes into 7 Foil Branches (${done} done, ${left} left)...`,
+        mmBackfillDone: "🎉 All historical notes imported into the Mind Map!",
+        mmPointMastered: "✅ Mastered",
+        mmPointRestore: "↩️ Restore",
+        mmPinSkill: "📌 Focus",
+        mmUnpinSkill: "📌 Focused",
+        mmNoData: "No Mind Map data matching current filters. Upload a memo or tap '🔄 Import Old Notes'!",
+        mmRowEmpty: "No Right of Way cases logged yet. Mention simultaneous hits, lost priority, hesitation, or parry-riposte in future memos!",
+        pmTitle: "🏆 Pre-Match Competition Hub",
+        pmTabPlan: "⚔️ AI Game Plan",
+        pmTabChecklist: "✅ 10-Min Warmup Checklist",
+        pmScopeRecent: "Last 8 Sessions",
+        pmScopeStarred: "🌟 Starred Notes Only",
+        pmScopeAll: "Last 20 Sessions",
+        pmOpponentsLbl: "Expected Opponents (Optional):",
+        pmGenerateBtn: "✨ Generate / Refresh Game Plan",
+        pmPrintPlanBtn: "🖨️ Print 1-Page Plan",
+        pmGenerating: "⏳ Summarizing weapons, traps & priority cues...",
+        pmNoPlanYet: "No Pre-Match Game Plan generated yet. Choose a scope above and tap Generate—it auto-saves to Google Sheet for instant access on tournament day!",
+        pmGeneratedAt: (dt, sc) => `Updated: ${dt} | Scope: ${sc}`,
+        pmWeapons: "⚔️ Top 3 Scoring Weapons",
+        pmTraps: "🚨 Top 2 Traps to Avoid",
+        pmRow: "⚖️ Foil Right of Way Reminder",
+        pmMental: "🧘 3 Pre-Piste Mental Cues",
+        pmOppCheat: "🎯 Opponent Cheat Sheet",
+        pmChecklistTitle: "✅ 10-Min Pre-Match Routine (Tap each before your bout)",
+        pmChecklistReset: "🔄 Reset Checks",
+        pmDefaultDrills: ["Footwork & distance control warmup (2 mins)", "Close-range direct lunge & disengage target touches (10 each)"],
+        pmMentalChecks: [
+          "Do I have a clear plan to probe distance on the first point?",
+          "If my opponent rushes fast, how will I break their tempo?",
+          "Am I ready to watch their hand/blade before committing?",
+        ],
         coachModalTitle: "🏅 Leave Coach Comment",
         lblCoachAuthor: "Coach Name",
         coachAuthorDefault: "Coach",
@@ -771,8 +935,8 @@
         micDenied: "Microphone permission denied.",
         lblManYoutubeAi: "🎬 YouTube URL (Optional)",
         lblDirSummary: "Summary (Required)",
-        lblDirSkills: "Skill Tags (Category:SkillName, ★ for new)",
-        lblDirSkillsHint: "Comma separated",
+        lblDirSkills: "Skill Tags (Branch:SkillName, ★ for new)",
+        lblDirSkillsHint: "7 Foil Branches: 步法與距離, 劍身控制與奪劍, 進攻系統, 防守與還擊, 進階戰術與時機, 進攻權與裁判判罰, 心理素質與身體管理",
         lblDirTakeaways: "Key Takeaways (1 per line)",
         lblDirReflections: "Student Reflections (1 per line)",
         lblDirFeedback: "Coach Feedback (1 per line)",
@@ -792,7 +956,7 @@
         lblType: "Session Type",
         lblYoutube: "🎬 YouTube URL",
         youtubeHint: "Private videos require authorized YouTube login; Unlisted works directly.",
-        lblEditSkills: "Skill Tags (Category:SkillName, ★ for new)",
+        lblEditSkills: "Skill Tags (Branch:SkillName, ★ for new)",
         lblSummary: "Summary",
         lblKeyTakeaways: "Key Takeaways (1 per line)",
         lblReflections: "Reflections (1 per line)",
@@ -806,7 +970,7 @@
         printCompact: "Compact",
         printCompactDesc: "Date, type, summary, takeaways, next focus",
         printStandard: "Standard",
-        printStandardDesc: "Includes reflections, feedback, sparring & coach comments",
+        printStandardDesc: "Includes reflections, RoW analysis, sparring & coach comments",
         printFull: "Full Archive",
         printFullDesc: "All fields, skill tags, and complete transcript",
         printConfirm: "Print",
@@ -879,6 +1043,30 @@
       return m ? `${m[1]}/${m[2]}/${m[3]}` : String(d || "");
     }
 
+    function mapLegacyCat(cat) {
+      const c = String(cat || "").trim();
+      if (FOIL_7_BRANCHES.some((b) => b.id === c)) return c;
+      const legacy = {
+        "步法與距離": "步法與距離",
+        "直接進攻": "進攻系統",
+        "複合進攻與假動作": "進攻系統",
+        "防守與還擊": "防守與還擊",
+        "進階戰術": "進階戰術與時機",
+        "規則與實戰思維": "進攻權與裁判判罰",
+      };
+      return legacy[c] || "進階戰術與時機";
+    }
+
+    function getCurrentHub() {
+      return (
+        studentHubs[currentStudent] || {
+          pinned_focus: [],
+          game_plan: null,
+          mindmap_overrides: { mastered_points: [], pinned_skills: [], skill_aliases: {}, opponent_aliases: {} },
+        }
+      );
+    }
+
     function requireSecret() {
       let s = localStorage.getItem("fencing_api_secret") || "";
       if (!s) {
@@ -899,7 +1087,10 @@
         const s = requireSecret();
         if (!s) { renderTopBar(); return; }
         try {
-          const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "verifySecret", secret: s }) });
+          const res = await fetch(GAS_API_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "verifySecret", secret: s }),
+          });
           const data = await res.json();
           if (!data.ok) {
             localStorage.removeItem("fencing_api_secret");
@@ -915,7 +1106,9 @@
       }
       activeIdentity = val;
       localStorage.setItem("fencing_identity", val);
-      if (val !== "admin" && studentList.indexOf(val) !== -1) currentStudent = val;
+      if (val !== "admin" && studentList.indexOf(val) !== -1) {
+        currentStudent = val;
+      }
       renderAll();
     }
 
@@ -948,13 +1141,13 @@
       renderStats();
     }
 
-    function setTypeFilter(type) {
-      currentTypeFilter = currentTypeFilter === type ? "" : type;
+    function toggleStarFilter() {
+      starFilterOnly = !starFilterOnly;
       renderAll();
     }
 
-    function toggleStarFilter() {
-      starOnlyFilter = !starOnlyFilter;
+    function setTypeFilter(type) {
+      currentTypeFilter = currentTypeFilter === type ? "" : type;
       renderAll();
     }
 
@@ -977,10 +1170,10 @@
 
     function clearAllFilters() {
       currentTypeFilter = "";
-      starOnlyFilter = false;
       currentCategoryFilter = "";
       selectedSkillTag = "";
       selectedOpponent = "";
+      starFilterOnly = false;
       renderAll();
     }
 
@@ -995,9 +1188,175 @@
       renderList();
     }
 
+    // --- 🌟 星標切換 ---
+    async function toggleStar(id) {
+      const rec = allRecords.find((r) => r.id === id);
+      if (!rec) return;
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const prev = Boolean(rec.is_starred);
+      rec.is_starred = !prev;
+      renderAll();
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "toggleStar",
+            secret,
+            id,
+            starred: !prev,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "更新星標失敗");
+        }
+        allRecords = data.records || allRecords;
+        if (data.studentHubs) studentHubs = data.studentHubs;
+        renderAll();
+      } catch (err) {
+        rec.is_starred = prev;
+        renderAll();
+        alert(err.message || String(err));
+      }
+    }
+
+    function starButtonHtml(rec, compact) {
+      const active = Boolean(rec.is_starred);
+      if (isCoachMode) {
+        return active ? `<span title="Starred" class="text-sm leading-none">🌟</span>` : "";
+      }
+      const cls = compact
+        ? `rounded-md px-1 py-0.5 text-sm leading-none transition ${active ? "bg-amber-100" : "opacity-45 hover:opacity-100"}`
+        : `rounded-lg border px-2 py-1 text-xs leading-none transition ${active ? "border-amber-300 bg-amber-100" : "border-slate-200 bg-white text-slate-400 hover:text-amber-500"}`;
+      return `<button onclick="toggleStar('${esc(rec.id)}')" title="Star" class="${cls}">${active ? "🌟" : "☆"}</button>`;
+    }
+
+    // --- 📌 思路 2：置頂 Top 3 改善焦點 ---
+    function renderPinnedFocus() {
+      const tr = t();
+      const sec = document.getElementById("pinnedFocusSection");
+      if (isCoachMode || allRecords.length === 0) {
+        sec.classList.add("hidden");
+        return;
+      }
+      const hub = getCurrentHub();
+      const activeItems = (hub.pinned_focus || []).filter((p) => p.status !== "done");
+      const canEdit = canEditCurrentStudent();
+      sec.classList.remove("hidden");
+
+      const itemsHtml = activeItems.length
+        ? activeItems
+            .map(
+              (item, idx) => `
+              <div class="flex items-center justify-between gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-xs ring-1 ring-amber-200">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-bold text-amber-700">${idx + 1}.</span>
+                  <span class="font-medium text-slate-800 break-words">${esc(item.text)}</span>
+                  ${item.source_date ? `<span class="shrink-0 text-[10px] text-slate-400">${esc(formatCompactDate(item.source_date))}</span>` : ""}
+                </div>
+                ${canEdit ? `<button onclick="markPinnedDone('${esc(item.id)}')" class="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100">${esc(tr.pinnedDoneBtn)}</button>` : ""}
+              </div>`
+            )
+            .join("")
+        : `<p class="text-[11px] text-amber-900/75">${esc(tr.pinnedEmpty)}</p>`;
+
+      sec.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-amber-950">${esc(tr.pinnedTitle)}</span>
+          ${canEdit ? `<button onclick="addCustomPinnedFocus()" class="rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">${esc(tr.pinnedAddBtn)}</button>` : ""}
+        </div>
+        <div class="space-y-1.5">${itemsHtml}</div>`;
+    }
+
+    async function savePinnedFocusArray(newArr) {
+      const secret = requireSecret();
+      if (!secret) return false;
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "savePinnedFocus",
+          secret,
+          student: currentStudent,
+          pinned_focus: newArr,
+          viewStudent: INITIAL_STUDENT || "",
+          accessCode: INITIAL_CODE || secret,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+        throw new Error(data.error || "儲存失敗");
+      }
+      if (data.studentHubs) studentHubs = data.studentHubs;
+      renderPinnedFocus();
+      return true;
+    }
+
+    async function addCustomPinnedFocus() {
+      const tr = t();
+      const hub = getCurrentHub();
+      const active = (hub.pinned_focus || []).filter((p) => p.status !== "done");
+      if (active.length >= 3) {
+        alert(tr.pinnedLimitWarn);
+        return;
+      }
+      const txt = prompt(tr.pinnedAddPrompt);
+      if (!txt || !txt.trim()) return;
+      const updated = [
+        ...(hub.pinned_focus || []),
+        { id: "pf_" + Date.now(), text: txt.trim(), source_date: getTodayHK(), status: "active" },
+      ];
+      try {
+        await savePinnedFocusArray(updated);
+      } catch (e) {
+        alert(e.message || String(e));
+      }
+    }
+
+    async function pinNextFocusFromRecord(recId) {
+      const tr = t();
+      const rec = allRecords.find((r) => r.id === recId);
+      if (!rec || !rec.next_focus) return;
+      const hub = getCurrentHub();
+      const active = (hub.pinned_focus || []).filter((p) => p.status !== "done");
+      if (active.length >= 3) {
+        alert(tr.pinnedLimitWarn);
+        return;
+      }
+      const updated = [
+        ...(hub.pinned_focus || []),
+        { id: "pf_" + Date.now(), text: rec.next_focus, source_date: rec.date, source_id: rec.id, status: "active" },
+      ];
+      try {
+        const ok = await savePinnedFocusArray(updated);
+        if (ok) alert(tr.pinnedSuccess);
+      } catch (e) {
+        alert(e.message || String(e));
+      }
+    }
+
+    async function markPinnedDone(focusId) {
+      const hub = getCurrentHub();
+      const updated = (hub.pinned_focus || []).map((p) =>
+        p.id === focusId ? Object.assign({}, p, { status: "done" }) : p
+      );
+      try {
+        await savePinnedFocusArray(updated);
+      } catch (e) {
+        alert(e.message || String(e));
+      }
+    }
+
     function renderTopBar() {
       const tr = t();
       document.getElementById("appTitle").textContent = tr.appTitle;
+      document.getElementById("preMatchTopBtn").textContent = tr.preMatchTop;
       document.getElementById("printTopBtn").textContent = tr.printTop;
       document.getElementById("refreshBtn").textContent = tr.refresh;
       document.getElementById("langToggleBtn").textContent = currentLang === "zh" ? "Eng" : "中文";
@@ -1005,6 +1364,7 @@
       const badge = document.getElementById("coachBadge");
       const banner = document.getElementById("coachModeBanner");
       const idSel = document.getElementById("identitySelect");
+      const pmBtn = document.getElementById("preMatchTopBtn");
 
       if (isCoachMode) {
         badge.textContent = tr.coachBadge;
@@ -1012,14 +1372,18 @@
         banner.textContent = tr.coachModeBanner;
         banner.classList.remove("hidden");
         idSel.classList.add("hidden");
+        pmBtn.classList.add("hidden");
       } else {
         badge.classList.add("hidden");
         banner.classList.add("hidden");
         idSel.classList.remove("hidden");
+        pmBtn.classList.remove("hidden");
         idSel.innerHTML =
           studentList.map((s) => `<option value="${esc(s)}">${esc(tr.identityAs(s))}</option>`).join("") +
           `<option value="admin">${esc(tr.identityAdmin)}</option>`;
-        if (activeIdentity !== "admin" && studentList.indexOf(activeIdentity) === -1) activeIdentity = studentList[0];
+        if (activeIdentity !== "admin" && studentList.indexOf(activeIdentity) === -1) {
+          activeIdentity = studentList[0];
+        }
         idSel.value = activeIdentity;
       }
 
@@ -1091,31 +1455,35 @@
       const tBtn = document.getElementById("viewTableBtn");
       const cBtn = document.getElementById("viewCardsBtn");
       const bBtn = document.getElementById("viewBoutsBtn");
+      const mBtn = document.getElementById("viewMindMapBtn");
       tBtn.textContent = tr.viewTable;
       cBtn.textContent = tr.viewCards;
       bBtn.textContent = tr.viewBouts;
+      mBtn.textContent = tr.viewMindMap;
 
       tBtn.className = currentView === "table" ? theme.activeViewBtnClass : inactiveCls;
       cBtn.className = currentView === "cards" ? theme.activeViewBtnClass : inactiveCls;
       bBtn.className = currentView === "bouts" ? theme.activeViewBtnClass : inactiveCls;
+      mBtn.className = currentView === "mindmap" ? theme.activeViewBtnClass : inactiveCls;
 
       const sBtn = document.getElementById("starFilterBtn");
-      sBtn.textContent = tr.starFilterBtn;
-      sBtn.className = starOnlyFilter
-        ? "rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white shadow-sm"
-        : "rounded-lg border border-amber-300 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50";
+      sBtn.textContent = tr.starFilterLabel;
+      sBtn.className = starFilterOnly
+        ? "rounded-lg border border-amber-400 bg-amber-300 px-2.5 py-1.5 text-xs font-bold text-amber-950 shadow-sm"
+        : "rounded-lg border border-amber-300 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100";
 
       const sel = document.getElementById("typeFilterSelect");
       sel.innerHTML = `
         <option value="">${esc(tr.allTypes)}</option>
         <option value="private">${esc(tr.sessionPrivate)}</option>
         <option value="group">${esc(tr.sessionGroup)}</option>
-        <option value="sparring">${esc(tr.sessionSparring)}</option>`;
+        <option value="sparring">${esc(tr.sessionSparring)}</option>
+      `;
       sel.value = currentTypeFilter;
 
       const chipsEl = document.getElementById("activeFilterChips");
       const chips = [];
-      if (starOnlyFilter) chips.push(tr.starChip);
+      if (starFilterOnly) chips.push(tr.chipStar);
       if (currentTypeFilter) chips.push(`${tr.chipType}: ${getSessionBadge(currentTypeFilter).label}`);
       if (currentCategoryFilter) chips.push(`${tr.chipCategory}: ${currentCategoryFilter}`);
       if (selectedSkillTag) chips.push(`${tr.chipSkill}: ${selectedSkillTag}`);
@@ -1153,10 +1521,10 @@
 
     function getDisplayedRecords() {
       return getStudentRecords().filter((r) => {
-        if (starOnlyFilter && !r.is_starred) return false;
+        if (starFilterOnly && !r.is_starred) return false;
         if (currentTypeFilter && r.session_type !== currentTypeFilter) return false;
         if (currentCategoryFilter) {
-          const hasCat = (r.skills_detected || []).some((s) => s.category === currentCategoryFilter);
+          const hasCat = (r.skills_detected || []).some((s) => mapLegacyCat(s.category) === currentCategoryFilter);
           if (!hasCat) return false;
         }
         if (selectedSkillTag) {
@@ -1165,34 +1533,36 @@
         }
         if (!searchQuery) return true;
         const blob = [
-          r.date, r.summary, r.raw_transcript,
+          r.date,
+          r.summary,
+          r.raw_transcript,
           (r.key_takeaways || []).join(" "),
           (r.student_reflections || []).join(" "),
           (r.skills_detected || []).map((s) => s.skill_name).join(" "),
+          (r.right_of_way_cases || []).map((c) => `${c.scenario} ${c.rule_applied} ${c.student_takeaway}`).join(" "),
           (r.coach_comments || []).map((c) => c.text).join(" "),
           r.sparring_details && r.sparring_details.opponent_name,
           r.ai_reflection_prompt,
-        ].join(" ").toLowerCase();
+        ]
+          .join(" ")
+          .toLowerCase();
         return blob.includes(searchQuery);
       });
     }
 
     function computeStatsAndTags(records) {
-      const baseCats = ["步法與距離", "直接進攻", "複合進攻與假動作", "防守與還擊", "進階戰術", "規則與實戰思維"];
       const sessionCounts = { group: 0, private: 0, sparring: 0 };
       const catCount = {};
-      baseCats.forEach((c) => (catCount[c] = 0));
+      FOIL_7_BRANCHES.forEach((b) => (catCount[b.id] = 0));
 
       const skillMap = {};
       let totalSkills = 0;
-      let starredCount = 0;
 
       records.forEach((r) => {
-        if (r.is_starred) starredCount += 1;
         if (sessionCounts[r.session_type] !== undefined) sessionCounts[r.session_type] += 1;
         (r.skills_detected || []).forEach((s) => {
           if (!s || !s.skill_name) return;
-          const cat = s.category || "進階戰術";
+          const cat = mapLegacyCat(s.category);
           totalSkills += 1;
           catCount[cat] = (catCount[cat] || 0) + 1;
 
@@ -1206,19 +1576,17 @@
         });
       });
 
-      const skillCategoryStats = Object.keys(catCount)
-        .map((c) => ({
-          category: c,
-          count: catCount[c],
-          percentage: totalSkills > 0 ? Math.round((catCount[c] / totalSkills) * 100) : 0,
-        }))
-        .sort((a, b) => b.count - a.count);
+      const skillCategoryStats = FOIL_7_BRANCHES.map((b) => ({
+        category: b.id,
+        count: catCount[b.id],
+        percentage: totalSkills > 0 ? Math.round((catCount[b.id] / totalSkills) * 100) : 0,
+      })).sort((a, b) => b.count - a.count);
 
       const skillTags = Object.values(skillMap).sort(
         (a, b) => b.sessions.length - a.sessions.length || a.name.localeCompare(b.name)
       );
 
-      return { totalSessions: records.length, starredCount, sessionCounts, skillCategoryStats, skillTags };
+      return { totalSessions: records.length, sessionCounts, skillCategoryStats, skillTags };
     }
 
     function renderStats() {
@@ -1240,13 +1608,6 @@
         { key: "sparring", label: `${tr.shortSparring} ${stats.sessionCounts.sparring}`, activeCls: "bg-amber-700 text-white", baseCls: "bg-white text-amber-900 ring-1 ring-amber-200 hover:bg-amber-50" },
       ];
 
-      const starPill = `
-        <button onclick="toggleStarFilter()" class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
-          starOnlyFilter
-            ? "bg-amber-500 text-white"
-            : "bg-white text-amber-800 ring-1 ring-amber-300 hover:bg-amber-50"
-        }">🌟 ${stats.starredCount}</button>`;
-
       document.getElementById("statsMiniBar").innerHTML =
         `<span class="font-bold text-slate-700">${esc(tr.statsMiniPrefix(stats.totalSessions))}</span>` +
         pills
@@ -1256,8 +1617,7 @@
                 currentTypeFilter === p.key ? p.activeCls : p.baseCls
               }">${esc(p.label)}</button>`
           )
-          .join("") +
-        starPill;
+          .join("");
 
       document.getElementById("statsToggleBtn").textContent = statsExpanded
         ? tr.statsToggleOpen
@@ -1274,7 +1634,7 @@
           const isActive = currentCategoryFilter === s.category;
           return `
             <button onclick="toggleCategoryByIndex(${idx})" class="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs transition ${isActive ? "bg-white ring-1 ring-slate-400 font-bold" : "hover:bg-white/60"}">
-              <span class="w-36 shrink-0 text-slate-700">${esc(s.category)}</span>
+              <span class="w-40 shrink-0 text-slate-700">${esc(s.category)}</span>
               <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/80">
                 <div class="${theme.barFillClass}" style="width:${s.percentage}%"></div>
               </div>
@@ -1340,7 +1700,6 @@
                   <div class="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
                     <div class="space-y-1 flex-1 min-w-[200px]">
                       <div class="flex items-center gap-2">
-                        ${rec.is_starred ? "<span>🌟</span>" : ""}
                         <span class="font-bold text-slate-800">${esc(rec.date)}</span>
                         <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}">${esc(badge.label)}</span>
                       </div>
@@ -1354,56 +1713,6 @@
       } else {
         tlBox.classList.add("hidden");
         tlBox.innerHTML = "";
-      }
-    }
-
-    // --- 🌟 星標切換 ---
-    function starButtonHtml(rec, sizeClass) {
-      const tr = t();
-      const starred = Boolean(rec.is_starred);
-      const cls = sizeClass || "px-1.5 py-0.5 text-xs";
-      if (!canEditCurrentStudent()) {
-        return starred ? `<span class="inline-flex items-center rounded-full bg-amber-100 ${cls}" title="🌟">🌟</span>` : "";
-      }
-      return starred
-        ? `<button type="button" onclick="toggleStar('${esc(rec.id)}')" title="${esc(tr.starTitleOn)}" class="inline-flex items-center rounded-full bg-amber-100 ring-1 ring-amber-300 hover:bg-amber-200 transition ${cls}">🌟</button>`
-        : `<button type="button" onclick="toggleStar('${esc(rec.id)}')" title="${esc(tr.starTitleOff)}" class="inline-flex items-center rounded-full bg-white text-slate-400 ring-1 ring-slate-200 hover:text-amber-500 hover:ring-amber-300 transition ${cls}">☆</button>`;
-    }
-
-    async function toggleStar(id) {
-      const rec = allRecords.find((r) => r.id === id);
-      if (!rec) return;
-      const secret = requireSecret();
-      if (!secret) return;
-
-      const prevVal = Boolean(rec.is_starred);
-      const nextVal = !prevVal;
-      rec.is_starred = nextVal;
-      renderAll();
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "toggleStar",
-            secret,
-            id,
-            starred: nextVal,
-            viewStudent: INITIAL_STUDENT || "",
-            accessCode: INITIAL_CODE || secret,
-          }),
-        });
-        const data = await res.json();
-        if (!data.ok) {
-          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-          throw new Error(data.error || "星標更新失敗");
-        }
-        if (data.records) allRecords = data.records;
-        renderAll();
-      } catch (err) {
-        rec.is_starred = prevVal;
-        renderAll();
-        alert(err.message || String(err));
       }
     }
 
@@ -1458,25 +1767,19 @@
       try {
         const res = await fetch(GAS_API_URL, {
           method: "POST",
-          body: JSON.stringify({
-            action: "createCoachLink",
-            secret,
-            student: currentStudent,
-            ids: selectedShareIds,
-          }),
+          body: JSON.stringify({ action: "createCoachLink", secret, student: currentStudent, ids: selectedShareIds }),
         });
         const data = await res.json();
         if (!data.ok) {
           if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
           throw new Error(data.error || "產生連結失敗");
         }
-
         const baseUrl = window.location.origin + window.location.pathname;
         const shareUrl = `${baseUrl}?mode=coach&student=${encodeURIComponent(data.student)}&ids=${encodeURIComponent(data.ids)}&sig=${encodeURIComponent(data.sig)}`;
 
         try { await navigator.clipboard.writeText(shareUrl); } catch (e) {}
         if (navigator.share) {
-          try { await navigator.share({ title: `${currentStudent} 劍擊學習筆記（教練檢視）`, url: shareUrl }); } catch (e) {}
+          try { await navigator.share({ title: `${currentStudent} 花劍學習筆記（教練檢視）`, url: shareUrl }); } catch (e) {}
         }
         prompt(tr.shareLinkReady, shareUrl);
         toggleShareSelectMode(false);
@@ -1499,6 +1802,26 @@
 
     function handleMissingVideo(id) {
       if (confirm(t().noVideoPrompt)) openEditModal(id);
+    }
+
+    function rowCasesHtml(rec) {
+      const tr = t();
+      const cases = rec.right_of_way_cases || [];
+      if (cases.length === 0) return "";
+      return `
+        <div class="rounded-lg border border-amber-300 bg-amber-50/90 px-2.5 py-1.5 text-[11px] text-amber-950 space-y-1">
+          <div class="font-bold">${esc(tr.rowBoxTitle)}</div>
+          ${cases
+            .map(
+              (c) => `
+              <div>
+                <span class="font-semibold">[${esc(c.scenario)}]</span>
+                ${esc(c.rule_applied)}
+                <span class="text-amber-800">➜ ${esc(c.student_takeaway)}</span>
+              </div>`
+            )
+            .join("")}
+        </div>`;
     }
 
     function coachCommentsHtml(rec) {
@@ -1536,16 +1859,16 @@
             .map((s) => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">${esc(s.skill_name)}</span>`)
             .join(" ");
           const checked = selectedShareIds.indexOf(rec.id) !== -1 ? "checked" : "";
-          const rowBg = rec.is_starred ? "bg-amber-50/45" : "bg-white/85";
+          const rowBg = rec.is_starred ? "bg-amber-50/55 hover:bg-amber-50" : "bg-white/85 hover:bg-white";
 
           return `
-            <tr class="border-t ${theme.tableBorderClass} ${rowBg} align-top hover:bg-white">
+            <tr class="border-t ${theme.tableBorderClass} ${rowBg} align-top">
               <td class="w-px whitespace-nowrap px-2 py-3 text-center" title="${esc(rec.date)}">
                 <div class="flex flex-col items-center gap-1">
                   ${isShareSelectMode ? `<input type="checkbox" ${checked} onchange="toggleShareId('${esc(rec.id)}')" class="h-4 w-4 accent-indigo-600 cursor-pointer" />` : ""}
                   <span class="text-[11px] font-bold text-slate-700">${esc(formatCompactDate(rec.date))}</span>
                   <span class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}">${esc(badge.short)}</span>
-                  ${starButtonHtml(rec, "px-1.5 py-0.5 text-[11px]")}
+                  ${starButtonHtml(rec, true)}
                 </div>
               </td>
               <td class="w-[52%] min-w-[205px] px-2.5 py-3 text-xs text-slate-800 space-y-2">
@@ -1563,6 +1886,7 @@
                 <ul class="list-disc space-y-1 pl-4">
                   ${reflectionItems.map((item) => `<li>${esc(item)}</li>`).join("")}
                 </ul>
+                ${rowCasesHtml(rec)}
                 ${rec.ai_reflection_prompt ? `<div class="rounded-md bg-indigo-50/90 px-2 py-1 text-[11px] text-indigo-900"><span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}</div>` : ""}
                 ${coachCommentsHtml(rec)}
               </td>
@@ -1570,6 +1894,7 @@
                 <div class="flex flex-col gap-1.5">
                   ${videoButtonHtml(rec)}
                   <button onclick="openDetail('${esc(rec.id)}')" class="${theme.detailBtnClass}">${esc(tr.btnDetails)}</button>
+                  ${canEdit && rec.next_focus ? `<button onclick="pinNextFocusFromRecord('${esc(rec.id)}')" title="${esc(tr.pinNoteFocusTitle)}" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100">📌</button>` : ""}
                   ${isCoachMode || activeIdentity === "admin" ? `<button onclick="openCoachCommentModal('${esc(rec.id)}')" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100">${esc(tr.btnCoachComment)}</button>` : ""}
                   ${canEdit ? `<button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>` : ""}
                   ${canEdit ? `<button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>` : ""}
@@ -1604,18 +1929,19 @@
           const badge = getSessionBadge(rec.session_type);
           const reflections = rec.student_reflections || [];
           const checked = selectedShareIds.indexOf(rec.id) !== -1 ? "checked" : "";
-          const starRing = rec.is_starred ? "ring-2 ring-amber-300" : "";
+          const starBorder = rec.is_starred ? "ring-2 ring-amber-300 bg-amber-50/40" : "";
           return `
-            <article class="${theme.cardClass} ${starRing}">
+            <article class="${theme.cardClass} ${starBorder}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   ${isShareSelectMode ? `<input type="checkbox" ${checked} onchange="toggleShareId('${esc(rec.id)}')" class="h-4 w-4 accent-indigo-600 cursor-pointer" />` : ""}
-                  ${starButtonHtml(rec, "px-2 py-0.5 text-xs")}
+                  ${starButtonHtml(rec, false)}
                   <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.cls}">${esc(badge.label)}</span>
                   <span class="text-sm font-medium text-slate-600">${esc(rec.date)}</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   ${videoButtonHtml(rec)}
+                  ${canEdit && rec.next_focus ? `<button onclick="pinNextFocusFromRecord('${esc(rec.id)}')" title="${esc(tr.pinNoteFocusTitle)}" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">📌</button>` : ""}
                   ${isCoachMode || activeIdentity === "admin" ? `<button onclick="openCoachCommentModal('${esc(rec.id)}')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100">${esc(tr.btnCoachComment)}</button>` : ""}
                   ${canEdit ? `<button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>` : ""}
                   ${canEdit ? `<button onclick="deleteRecord('${esc(rec.id)}')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100">${esc(tr.btnDelete)}</button>` : ""}
@@ -1624,6 +1950,7 @@
               </div>
               <p class="text-sm font-medium leading-relaxed text-slate-800">${esc(rec.summary)}</p>
               ${(rec.skills_detected || []).length ? `<div class="flex flex-wrap gap-1">${rec.skills_detected.map((s) => `<span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">${esc(s.skill_name)}</span>`).join("")}</div>` : ""}
+              ${rowCasesHtml(rec)}
               ${reflections.length > 0 ? `<div class="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700"><span class="font-semibold">${esc(tr.studentReflections)}：</span>${esc(reflections.join("；"))}</div>` : ""}
               <div class="rounded-lg bg-indigo-50/90 p-2.5 text-xs text-indigo-950">
                 <span class="font-semibold">${esc(tr.aiGuidePrefix)}</span>${esc(rec.ai_reflection_prompt)}
@@ -1632,6 +1959,23 @@
             </article>`;
         })
         .join("");
+    }
+
+    // --- ⚔️ 對戰紀錄視圖 + 🔗 拼合重複對手 ---
+    function getStudentOpponentCounts() {
+      const counts = {};
+      getStudentRecords().forEach((r) => {
+        const raw = r.sparring_details && r.sparring_details.opponent_name;
+        if (!raw) return;
+        String(raw)
+          .split(/[、,，\/&]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((op) => {
+            counts[op] = (counts[op] || 0) + 1;
+          });
+      });
+      return counts;
     }
 
     function renderBoutsView() {
@@ -1646,18 +1990,9 @@
         return `<p class="rounded-xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.boutsEmpty)}</p>`;
       }
 
-      const opCounts = {};
-      sparringRecs.forEach((r) => {
-        String(r.sparring_details.opponent_name || "")
-          .split(/[、,，\/&]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .forEach((op) => { opCounts[op] = (opCounts[op] || 0) + 1; });
-      });
-
+      const opCounts = getStudentOpponentCounts();
       const opList = Object.keys(opCounts).sort((a, b) => opCounts[b] - opCounts[a]);
       renderedOpponents = opList;
-      renderedOpponentCounts = opCounts;
 
       const opChips = opList
         .map((op, idx) => {
@@ -1669,15 +2004,18 @@
         .join("");
 
       const filteredBouts = sparringRecs.filter((r) => {
-        if (starOnlyFilter && !r.is_starred) return false;
+        if (starFilterOnly && !r.is_starred) return false;
         if (selectedOpponent) {
           const ops = String(r.sparring_details.opponent_name || "").split(/[、,，\/&]+/).map((s) => s.trim());
           if (!ops.includes(selectedOpponent)) return false;
         }
         if (searchQuery) {
           const blob = [
-            r.date, r.sparring_details.opponent_name, r.sparring_details.score,
-            r.sparring_details.next_bout_strategy, r.sparring_details.why_lost && r.sparring_details.why_lost.detail,
+            r.date,
+            r.sparring_details.opponent_name,
+            r.sparring_details.score,
+            r.sparring_details.next_bout_strategy,
+            r.sparring_details.why_lost && r.sparring_details.why_lost.detail,
           ].join(" ").toLowerCase();
           if (!blob.includes(searchQuery)) return false;
         }
@@ -1687,12 +2025,11 @@
       const cards = filteredBouts
         .map((rec) => {
           const sp = rec.sparring_details;
-          const starRing = rec.is_starred ? "ring-2 ring-amber-300" : "";
           return `
-            <div class="${theme.cardClass} ${starRing}">
+            <div class="${theme.cardClass}">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  ${starButtonHtml(rec, "px-2 py-0.5 text-xs")}
+                  ${starButtonHtml(rec, true)}
                   <span class="font-bold text-slate-900">${esc(rec.date)}</span>
                   <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">${esc(sp.opponent_name)}</span>
                 </div>
@@ -1704,6 +2041,7 @@
               <p class="text-xs font-semibold text-slate-700">${esc(tr.scoreLabel)}${esc(sp.score || "-")}</p>
               ${(sp.what_worked || []).length ? `<div class="text-xs text-emerald-800"><span class="font-semibold">${esc(tr.whatWorked)}</span> ${esc(sp.what_worked.join("；"))}</div>` : ""}
               ${sp.why_lost && sp.why_lost.detail ? `<div class="text-xs text-rose-800"><span class="font-semibold">${esc(tr.whyLost(sp.why_lost.category || "-"))}</span>${esc(sp.why_lost.detail)}</div>` : ""}
+              ${rowCasesHtml(rec)}
               ${sp.next_bout_strategy ? `<div class="rounded-lg bg-indigo-50 p-2 text-xs text-indigo-950"><span class="font-semibold">${esc(tr.nextBoutStrategy)}</span>${esc(sp.next_bout_strategy)}</div>` : ""}
             </div>`;
         })
@@ -1711,12 +2049,12 @@
 
       return `
         <div class="space-y-3">
-          <div class="rounded-xl bg-amber-50/80 p-3.5 ring-1 ring-amber-200 space-y-2">
+          <div class="rounded-xl bg-amber-50/80 p-3.5 ring-1 ring-amber-200 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-amber-950">${esc(tr.boutsHeading)}</span>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-2">
                 ${selectedOpponent ? `<button onclick="selectedOpponent=''; renderList();" class="text-xs font-semibold text-amber-800 underline">${esc(tr.boutsAllOpponents)}</button>` : ""}
-                ${canEdit && opList.length >= 1 ? `<button onclick="openMergeOpponentModal()" class="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">${esc(tr.boutsMergeBtn)}</button>` : ""}
+                ${canEdit && opList.length >= 2 ? `<button onclick="openMergeModal('opponents')" class="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100">${esc(tr.boutsMergeBtn)}</button>` : ""}
               </div>
             </div>
             <div class="flex flex-wrap gap-1.5">${opChips}</div>
@@ -1726,104 +2064,459 @@
         </div>`;
     }
 
-    // --- 🔗 拼合重複對手戰績彈窗 ---
-    function openMergeOpponentModal() {
-      const tr = t();
-      document.getElementById("mergeModalTitle").textContent = tr.mergeModalTitle;
-      document.getElementById("lblMergeStep1").textContent = tr.mergeStep1;
-      document.getElementById("lblMergeStep2").textContent = tr.mergeStep2;
-      document.getElementById("mergeTargetInput").placeholder = tr.mergeTargetPh;
-      document.getElementById("mergeTargetInput").value = "";
-      document.getElementById("lblMergeSaveAlias").textContent = tr.mergeSaveAlias;
-      document.getElementById("mergeSaveAliasChk").checked = true;
-      document.getElementById("btnMergeCancel").textContent = tr.cancel;
-      document.getElementById("btnMergeSubmit").textContent = tr.mergeSubmitBtn;
-      document.getElementById("mergeOpponentErr").classList.add("hidden");
+    // --- 🗺️ Ongoing 劍擊腦地圖視圖 (7 大花劍主幹 + 臨場 3 情境 + 進攻權追蹤 + 橫向心智圖) ---
+    function aggregateMindMapData() {
+      const records = getStudentRecords();
+      const hub = getCurrentHub();
+      const overrides = hub.mindmap_overrides || {};
+      const masteredSet = new Set(overrides.mastered_points || []);
+      const pinnedSkillsSet = new Set(overrides.pinned_skills || []);
 
-      document.getElementById("mergeSourceList").innerHTML = renderedOpponents
-        .map(
-          (op, idx) => `
-          <label class="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200 cursor-pointer hover:bg-amber-50/50">
-            <div class="flex items-center gap-2">
-              <input type="checkbox" name="mergeSourceChk" value="${esc(op)}" class="h-4 w-4 accent-amber-700" />
-              <span class="font-medium text-slate-800">${esc(op)}</span>
-            </div>
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">${renderedOpponentCounts[op] || 0} 場</span>
-          </label>`
-        )
-        .join("");
+      const skillNodesMap = {};
+      const rowAllCases = [];
+      let unparsedCount = 0;
 
-      document.getElementById("mergeTargetPreset").innerHTML =
-        `<option value="">${esc(tr.mergePresetOpt)}</option>` +
-        renderedOpponents.map((op) => `<option value="${esc(op)}">${esc(op)} (${renderedOpponentCounts[op] || 0})</option>`).join("");
+      records.forEach((rec) => {
+        const skills = rec.skills_detected || [];
+        const needsBackfill =
+          skills.length === 0 ||
+          skills.some((s) => !FOIL_7_BRANCHES.some((b) => b.id === s.category) || !Array.isArray(s.knowledge_points) || s.knowledge_points.length === 0);
+        if (needsBackfill) unparsedCount += 1;
 
-      const m = document.getElementById("mergeOpponentModal");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
+        skills.forEach((sk) => {
+          if (!sk || !sk.skill_name) return;
+          const cat = mapLegacyCat(sk.category);
+          const ctx = COMBAT_CONTEXTS.some((c) => c.id === sk.combat_context)
+            ? sk.combat_context
+            : cat === "進攻系統" || cat === "劍身控制與奪劍"
+            ? "主動進攻"
+            : cat === "防守與還擊"
+            ? "應對快衝與防守"
+            : "關鍵分與節奏心態";
+
+          const key = `${cat}::${sk.skill_name}`;
+          if (!skillNodesMap[key]) {
+            skillNodesMap[key] = {
+              key,
+              category: cat,
+              combat_context: ctx,
+              skill_name: sk.skill_name,
+              isNew: Boolean(sk.is_new_skill),
+              isPinned: pinnedSkillsSet.has(sk.skill_name),
+              sessions: [],
+              pointsMap: {},
+            };
+          }
+          const node = skillNodesMap[key];
+          if (sk.is_new_skill) node.isNew = true;
+          if (!node.sessions.some((s) => s.id === rec.id)) {
+            node.sessions.push({ id: rec.id, date: rec.date, summary: rec.summary, is_starred: rec.is_starred });
+          }
+
+          const pts = sk.knowledge_points || [];
+          pts.forEach((pt) => {
+            if (!pt || !pt.detail) return;
+            const ptKey = `${sk.skill_name}|${pt.point_type}|${pt.detail}`;
+            const isMastered = masteredSet.has(ptKey);
+            if (!node.pointsMap[ptKey]) {
+              node.pointsMap[ptKey] = {
+                ptKey,
+                point_type: pt.point_type || "動作要領",
+                detail: pt.detail,
+                isMastered,
+                count: 0,
+                sources: [],
+              };
+            }
+            node.pointsMap[ptKey].count += 1;
+            if (!node.pointsMap[ptKey].sources.some((x) => x.id === rec.id)) {
+              node.pointsMap[ptKey].sources.push({ id: rec.id, date: rec.date });
+            }
+          });
+        });
+
+        (rec.right_of_way_cases || []).forEach((c) => {
+          rowAllCases.push({
+            id: rec.id,
+            date: rec.date,
+            opponent: rec.sparring_details && rec.sparring_details.opponent_name,
+            scenario: c.scenario,
+            rule_applied: c.rule_applied,
+            student_takeaway: c.student_takeaway,
+          });
+        });
+      });
+
+      const allNodes = Object.values(skillNodesMap).sort(
+        (a, b) => Number(b.isPinned) - Number(a.isPinned) || b.sessions.length - a.sessions.length
+      );
+
+      let masteredCount = 0;
+      allNodes.forEach((n) => {
+        Object.values(n.pointsMap).forEach((p) => {
+          if (p.isMastered) masteredCount += 1;
+        });
+      });
+
+      return { allNodes, rowAllCases, unparsedCount, masteredCount };
     }
 
-    function closeMergeOpponentModal() {
-      const m = document.getElementById("mergeOpponentModal");
-      m.classList.add("hidden");
-      m.classList.remove("flex");
-    }
-
-    async function submitMergeOpponents() {
-      const tr = t();
-      const errEl = document.getElementById("mergeOpponentErr");
-      errEl.classList.add("hidden");
-
-      const checked = Array.from(document.querySelectorAll('input[name="mergeSourceChk"]:checked')).map((el) => el.value);
-      const targetName = document.getElementById("mergeTargetInput").value.trim();
-      const saveAlias = document.getElementById("mergeSaveAliasChk").checked;
-
-      if (checked.length === 0) { errEl.textContent = tr.mergeNeedSource; errEl.classList.remove("hidden"); return; }
-      if (!targetName) { errEl.textContent = tr.mergeNeedTarget; errEl.classList.remove("hidden"); return; }
-
+    async function toggleMindMapPointMastered(idx) {
+      const ptKey = renderedPointKeys[idx];
+      if (!ptKey) return;
       const secret = requireSecret();
       if (!secret) return;
 
-      const btn = document.getElementById("btnMergeSubmit");
-      btn.disabled = true;
-      btn.textContent = tr.saving;
+      const hub = getCurrentHub();
+      const overrides = Object.assign({}, hub.mindmap_overrides || {});
+      const list = Array.isArray(overrides.mastered_points) ? [...overrides.mastered_points] : [];
+      const pos = list.indexOf(ptKey);
+      if (pos === -1) list.push(ptKey);
+      else list.splice(pos, 1);
+      overrides.mastered_points = list;
 
       try {
         const res = await fetch(GAS_API_URL, {
           method: "POST",
           body: JSON.stringify({
-            action: "mergeOpponents",
+            action: "saveMindMapOverrides",
             secret,
             student: currentStudent,
-            fromNames: checked,
-            targetName,
-            saveAlias,
+            overrides,
             viewStudent: INITIAL_STUDENT || "",
             accessCode: INITIAL_CODE || secret,
           }),
         });
         const data = await res.json();
-        if (!data.ok) {
-          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
-          throw new Error(data.error || "拼合失敗");
-        }
-        allRecords = data.records || allRecords;
-        selectedOpponent = targetName;
-        closeMergeOpponentModal();
-        renderAll();
-        alert(tr.mergeDone(data.updatedCount || 0, targetName));
-      } catch (err) {
-        errEl.textContent = err.message || String(err);
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = tr.mergeSubmitBtn;
+        if (!data.ok) throw new Error(data.error || "更新失敗");
+        if (data.studentHubs) studentHubs = data.studentHubs;
+        renderList();
+      } catch (e) {
+        alert(e.message || String(e));
       }
+    }
+
+    async function toggleSkillPinnedToPreComp(idx) {
+      const skillName = renderedSkillNamesForPin[idx];
+      if (!skillName) return;
+      const secret = requireSecret();
+      if (!secret) return;
+
+      const hub = getCurrentHub();
+      const overrides = Object.assign({}, hub.mindmap_overrides || {});
+      const list = Array.isArray(overrides.pinned_skills) ? [...overrides.pinned_skills] : [];
+      const pos = list.indexOf(skillName);
+      if (pos === -1) list.push(skillName);
+      else list.splice(pos, 1);
+      overrides.pinned_skills = list;
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "saveMindMapOverrides",
+            secret,
+            student: currentStudent,
+            overrides,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "更新失敗");
+        if (data.studentHubs) studentHubs = data.studentHubs;
+        renderList();
+      } catch (e) {
+        alert(e.message || String(e));
+      }
+    }
+
+    async function runBackfillMindMap() {
+      const tr = t();
+      if (backfillRunning) return;
+      const secret = requireSecret();
+      if (!secret) return;
+
+      backfillRunning = true;
+      let totalDone = 0;
+      backfillStatusMsg = tr.mmBackfillRunning(0, "...");
+      renderList();
+
+      try {
+        while (true) {
+          const res = await fetch(GAS_API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "backfillMindMap",
+              secret,
+              student: currentStudent,
+              limit: 6,
+              viewStudent: INITIAL_STUDENT || "",
+              accessCode: INITIAL_CODE || secret,
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+            throw new Error(data.error || "整理失敗");
+          }
+          totalDone += data.processedCount || 0;
+          if (data.records) allRecords = data.records;
+          if (data.studentHubs) studentHubs = data.studentHubs;
+
+          if (!data.remainingCount || data.processedCount === 0) {
+            backfillStatusMsg = "";
+            backfillRunning = false;
+            renderAll();
+            alert(tr.mmBackfillDone);
+            break;
+          }
+          backfillStatusMsg = tr.mmBackfillRunning(totalDone, data.remainingCount);
+          renderList();
+        }
+      } catch (err) {
+        backfillRunning = false;
+        backfillStatusMsg = "";
+        renderList();
+        alert(err.message || String(err));
+      }
+    }
+
+    function renderMindMapView() {
+      const tr = t();
+      const canEdit = canEditCurrentStudent();
+      const { allNodes, rowAllCases, unparsedCount, masteredCount } = aggregateMindMapData();
+
+      renderedPointKeys = [];
+      renderedSkillNamesForPin = [];
+
+      const topControls = `
+        <div class="rounded-xl border border-slate-200 bg-white/90 p-3 space-y-2.5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 gap-0.5 text-xs font-semibold">
+              <button onclick="mindMapPerspective='7branches'; renderList();" class="rounded-lg px-2.5 py-1.5 ${mindMapPerspective === "7branches" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"}">${esc(tr.mmPersp7)}</button>
+              <button onclick="mindMapPerspective='contexts'; renderList();" class="rounded-lg px-2.5 py-1.5 ${mindMapPerspective === "contexts" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"}">${esc(tr.mmPerspCtx)}</button>
+              <button onclick="mindMapPerspective='row'; renderList();" class="rounded-lg px-2.5 py-1.5 ${mindMapPerspective === "row" ? "bg-amber-600 text-white" : "text-amber-900 hover:bg-amber-100"}">${esc(tr.mmPerspRow)} (${rowAllCases.length})</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              ${mindMapPerspective !== "row" ? `<button onclick="mindMapHorizontal=!mindMapHorizontal; renderList();" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50">${esc(mindMapHorizontal ? tr.mmListMode : tr.mmHorizontal)}</button>` : ""}
+              ${canEdit ? `<button onclick="runBackfillMindMap()" class="rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 hover:bg-indigo-100">${esc(tr.mmBackfillBtn)}</button>` : ""}
+              ${canEdit && allNodes.length >= 2 ? `<button onclick="openMergeModal('skills')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50">${esc(tr.mmMergeSkillBtn)}</button>` : ""}
+            </div>
+          </div>
+
+          ${mindMapPerspective !== "row" ? `
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button onclick="mindMapPreCompOnly=!mindMapPreCompOnly; renderList();" class="rounded-full px-3 py-1 font-semibold transition ${mindMapPreCompOnly ? "bg-amber-500 text-white" : "bg-amber-50 text-amber-900 ring-1 ring-amber-300"}">${esc(tr.mmPreCompOnly)}</button>
+              <button onclick="mindMapShowMastered=!mindMapShowMastered; renderList();" class="rounded-full px-3 py-1 font-semibold transition ${mindMapShowMastered ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}">${esc(tr.mmShowMastered(masteredCount))}</button>
+            </div>` : ""}
+
+          ${backfillStatusMsg ? `<div class="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-900">${esc(backfillStatusMsg)}</div>` : ""}
+          ${!backfillStatusMsg && unparsedCount > 0 && canEdit ? `<div class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">${esc(tr.mmBackfillPrompt(unparsedCount))}</div>` : ""}
+        </div>`;
+
+      if (mindMapPerspective === "row") {
+        if (rowAllCases.length === 0) {
+          return topControls + `<p class="rounded-xl border border-dashed border-amber-300 bg-white/70 p-8 text-center text-sm text-slate-600">${esc(tr.mmRowEmpty)}</p>`;
+        }
+        const rowCards = rowAllCases
+          .map(
+            (c) => `
+            <div class="rounded-xl border border-amber-300 bg-white p-3.5 shadow-sm space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="rounded-full bg-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-950">⚖️ ${esc(c.scenario)}</span>
+                  <span class="text-xs font-semibold text-slate-500">${esc(c.date)}${c.opponent ? ` · vs ${esc(c.opponent)}` : ""}</span>
+                </div>
+                <button onclick="openDetail('${esc(c.id)}')" class="text-xs font-semibold text-indigo-700 hover:underline">${esc(tr.btnDetails)} →</button>
+              </div>
+              <p class="text-xs text-slate-800"><span class="font-bold text-amber-900">${esc(tr.rowRulePrefix)}</span>${esc(c.rule_applied)}</p>
+              <p class="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-900"><span class="font-bold">${esc(tr.rowTakeawayPrefix)}</span>${esc(c.student_takeaway)}</p>
+            </div>`
+          )
+          .join("");
+        return topControls + `<div class="space-y-2.5">${rowCards}</div>`;
+      }
+
+      // 過濾節點（賽前聚焦、搜尋關鍵字）
+      const visibleNodes = allNodes.filter((n) => {
+        if (mindMapPreCompOnly && !n.isPinned && !n.isNew && n.sessions.length < 2) return false;
+        if (searchQuery) {
+          const ptsText = Object.values(n.pointsMap).map((p) => p.detail).join(" ");
+          if (!`${n.category} ${n.skill_name} ${ptsText}`.toLowerCase().includes(searchQuery)) return false;
+        }
+        return true;
+      });
+
+      if (visibleNodes.length === 0) {
+        return topControls + `<p class="rounded-xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.mmNoData)}</p>`;
+      }
+
+      const groups = mindMapPerspective === "7branches" ? FOIL_7_BRANCHES : COMBAT_CONTEXTS;
+
+      // 🗺️ 橫向心智圖全覽模式（似 XMind 分支連線圖）
+      if (mindMapHorizontal) {
+        const branchColumns = groups
+          .map((grp) => {
+            const grpNodes = visibleNodes.filter((n) =>
+              mindMapPerspective === "7branches" ? n.category === grp.id : n.combat_context === grp.id
+            );
+            if (grpNodes.length === 0) return "";
+            const title = currentLang === "en" ? grp.en : grp.id;
+            return `
+              <div class="relative flex items-start gap-4">
+                <div class="w-44 shrink-0 rounded-xl border-2 ${grp.color} px-3 py-2 text-xs font-bold shadow-sm">
+                  ${grp.icon} ${esc(title)} <span class="opacity-70">(${grpNodes.length})</span>
+                </div>
+                <div class="border-l-2 border-slate-300 pl-4 space-y-2.5">
+                  ${grpNodes
+                    .map((node) => {
+                      const pts = Object.values(node.pointsMap).filter((p) => mindMapShowMastered || !p.isMastered);
+                      return `
+                        <div class="relative flex items-start gap-3">
+                          <span class="mt-3 h-0.5 w-3 -ml-4 bg-slate-300"></span>
+                          <div class="w-48 shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm">
+                            ${node.isPinned ? "📌 " : ""}${esc(node.skill_name)}
+                            <span class="ml-1 text-[10px] font-normal text-slate-500">×${node.sessions.length}</span>
+                          </div>
+                          ${pts.length ? `
+                            <div class="border-l-2 border-slate-200 pl-3 space-y-1">
+                              ${pts
+                                .map((pt) => {
+                                  const tagIcon = pt.point_type === "動作要領" ? "🛠️" : pt.point_type === "使用時機" ? "⏱️" : "🚨";
+                                  return `<div class="rounded-md bg-slate-50 px-2 py-1 text-[11px] text-slate-700 ring-1 ring-slate-200 ${pt.isMastered ? "line-through opacity-50" : ""}">${tagIcon} ${esc(pt.detail)}</div>`;
+                                })
+                                .join("")}
+                            </div>` : ""}
+                        </div>`;
+                    })
+                    .join("")}
+                </div>
+              </div>`;
+          })
+          .filter(Boolean)
+          .join("");
+
+        return (
+          topControls +
+          `<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="min-w-[680px] flex items-center gap-6">
+              <div class="shrink-0 rounded-2xl bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white shadow">
+                🤺 ${esc(currentStudent)}<br/><span class="text-[10px] font-normal text-slate-300">${esc(mindMapPerspective === "7branches" ? tr.mmPersp7 : tr.mmPerspCtx)}</span>
+              </div>
+              <div class="border-l-2 border-slate-400 pl-5 space-y-4">${branchColumns}</div>
+            </div>
+          </div>`
+        );
+      }
+
+      // 📱 手機友善樹狀展開腦地圖（預設）
+      const sectionsHtml = groups
+        .map((grp) => {
+          const grpNodes = visibleNodes.filter((n) =>
+            mindMapPerspective === "7branches" ? n.category === grp.id : n.combat_context === grp.id
+          );
+          if (grpNodes.length === 0) return "";
+          const title = currentLang === "en" ? `${grp.en} (${grp.id})` : grp.id;
+
+          const nodesHtml = grpNodes
+            .map((node) => {
+              const pinIdx = renderedSkillNamesForPin.push(node.skill_name) - 1;
+              const pts = Object.values(node.pointsMap).filter((p) => mindMapShowMastered || !p.isMastered);
+              const byType = { "動作要領": [], "使用時機": [], "失誤地雷": [] };
+              pts.forEach((p) => {
+                if (!byType[p.point_type]) byType[p.point_type] = [];
+                byType[p.point_type].push(p);
+              });
+
+              const renderGroupBox = (typeKey, icon, boxCls) => {
+                const arr = byType[typeKey] || [];
+                if (arr.length === 0) return "";
+                return `
+                  <div class="rounded-lg p-2 space-y-1.5 ${boxCls}">
+                    <div class="text-[11px] font-bold">${icon} ${esc(typeKey)}</div>
+                    ${arr
+                      .map((pt) => {
+                        const ptIdx = renderedPointKeys.push(pt.ptKey) - 1;
+                        const dateLinks = pt.sources
+                          .map((s) => `<button onclick="openDetail('${esc(s.id)}')" class="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50">${esc(formatCompactDate(s.date))}</button>`)
+                          .join(" ");
+                        return `
+                          <div class="flex flex-wrap items-start justify-between gap-2 text-xs ${pt.isMastered ? "opacity-55 line-through" : ""}">
+                            <div class="flex-1 min-w-[180px] leading-relaxed">
+                              ${pt.count > 1 ? `<span class="mr-1 rounded bg-rose-600 px-1 py-0.5 text-[10px] font-bold text-white">🔥 ×${pt.count}</span>` : ""}
+                              <span>${esc(pt.detail)}</span>
+                              <span class="ml-1 inline-flex flex-wrap gap-1">${dateLinks}</span>
+                            </div>
+                            ${canEdit ? `<button onclick="toggleMindMapPointMastered(${ptIdx})" class="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-emerald-50">${esc(pt.isMastered ? tr.mmPointRestore : tr.mmPointMastered)}</button>` : ""}
+                          </div>`;
+                      })
+                      .join("")}
+                  </div>`;
+              };
+
+              const noPtsFallback =
+                pts.length === 0
+                  ? `<div class="space-y-1 text-xs text-slate-600">
+                      ${node.sessions
+                        .map(
+                          (s) => `
+                          <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5">
+                            <span class="truncate">${esc(s.summary)}</span>
+                            <button onclick="openDetail('${esc(s.id)}')" class="shrink-0 text-[11px] font-semibold text-indigo-700">${esc(formatCompactDate(s.date))} →</button>
+                          </div>`
+                        )
+                        .join("")}
+                    </div>`
+                  : "";
+
+              return `
+                <details open class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
+                  <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 list-none">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-bold text-slate-900">${esc(node.skill_name)}</span>
+                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">×${node.sessions.length}</span>
+                      ${node.isNew ? `<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">★ 新解鎖</span>` : ""}
+                      <span class="rounded-full bg-slate-50 px-2 py-0.5 text-[10px] text-slate-500 ring-1 ring-slate-200">${esc(node.combat_context)}</span>
+                    </div>
+                    ${canEdit ? `<button onclick="event.preventDefault(); toggleSkillPinnedToPreComp(${pinIdx})" class="rounded-lg px-2 py-0.5 text-[11px] font-semibold ${node.isPinned ? "bg-amber-400 text-amber-950" : "bg-slate-100 text-slate-600 hover:bg-amber-100"}">${esc(node.isPinned ? tr.mmUnpinSkill : tr.mmPinSkill)}</button>` : ""}
+                  </summary>
+                  <div class="border-l-2 border-slate-200 pl-3 space-y-2 pt-1">
+                    ${renderGroupBox("動作要領", "🛠️", "bg-sky-50/75 text-sky-950")}
+                    ${renderGroupBox("使用時機", "⏱️", "bg-emerald-50/75 text-emerald-950")}
+                    ${renderGroupBox("失誤地雷", "🚨", "bg-rose-50/80 text-rose-950")}
+                    ${noPtsFallback}
+                  </div>
+                </details>`;
+            })
+            .join("");
+
+          return `
+            <div class="rounded-2xl border p-3.5 space-y-2.5 ${grp.color}">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold">${grp.icon} ${esc(title)}</h3>
+                <span class="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-bold">${grpNodes.length}</span>
+              </div>
+              <div class="space-y-2">${nodesHtml}</div>
+            </div>`;
+        })
+        .filter(Boolean)
+        .join("");
+
+      return topControls + `<div class="space-y-3">${sectionsHtml}</div>`;
     }
 
     function renderList() {
       const tr = t();
       const lv = document.getElementById("listView");
-      if (currentView === "bouts") { lv.innerHTML = renderBoutsView(); return; }
+      if (currentView === "bouts") {
+        lv.innerHTML = renderBoutsView();
+        return;
+      }
+      if (currentView === "mindmap") {
+        lv.innerHTML = renderMindMapView();
+        return;
+      }
       const list = getDisplayedRecords();
       if (list.length === 0) {
         lv.innerHTML = `<p class="rounded-xl border border-dashed border-slate-300/80 bg-white/60 p-8 text-center text-sm text-slate-600">${esc(tr.emptyList(currentStudent))}</p>`;
@@ -1839,6 +2532,7 @@
       if (!isCoachMode && rec.student && rec.student !== currentStudent && studentList.indexOf(rec.student) !== -1) {
         currentStudent = rec.student;
         renderTabs();
+        renderPinnedFocus();
         renderToolbar();
         renderStats();
       }
@@ -1856,7 +2550,7 @@
             s.is_new_skill
               ? "bg-rose-100/80 font-semibold text-rose-800 ring-1 ring-rose-300"
               : "bg-white/90 text-slate-700 ring-1 ring-slate-200"
-          }">${esc(s.category)}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
+          }">${esc(mapLegacyCat(s.category))}・${esc(s.skill_name)}${s.is_new_skill ? esc(tr.newSkillBadge) : ""}</span>`
         )
         .join("");
 
@@ -1884,8 +2578,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3">
           <button onclick="closeDetail()" class="text-sm font-medium text-slate-700 hover:text-slate-950">${esc(tr.backToList(currentStudent))}</button>
           <div class="flex flex-wrap items-center gap-1.5">
-            ${starButtonHtml(rec, "px-2.5 py-1 text-xs")}
+            ${starButtonHtml(rec, false)}
             ${videoButtonHtml(rec)}
+            ${canEdit && rec.next_focus ? `<button onclick="pinNextFocusFromRecord('${esc(rec.id)}')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">📌</button>` : ""}
             ${isCoachMode || activeIdentity === "admin" ? `<button onclick="openCoachCommentModal('${esc(rec.id)}')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100">${esc(tr.btnCoachComment)}</button>` : ""}
             <button onclick="openPrintModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.printTop)}</button>
             ${canEdit ? `<button onclick="openEditModal('${esc(rec.id)}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">${esc(tr.btnEdit)}</button>` : ""}
@@ -1901,6 +2596,7 @@
           <h2 class="text-lg font-bold leading-snug">${esc(rec.summary)}</h2>
           ${rec.why_to_learn ? `<div class="rounded-xl bg-amber-50/90 p-3.5 text-sm text-amber-950 ring-1 ring-amber-200/70"><span class="font-semibold">${esc(tr.whyToLearn)}</span>${esc(rec.why_to_learn)}</div>` : ""}
           <div class="flex flex-wrap gap-1.5">${skillsHtml}</div>
+          ${rowCasesHtml(rec)}
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="${theme.subCardClass}">
               <div class="text-xs font-semibold text-slate-600">${esc(tr.keyTakeaways)}</div>
@@ -1957,6 +2653,345 @@
       URL.revokeObjectURL(url);
     }
 
+    // --- 🏆 賽前作戰總樞紐 Modal (思路 1 雞精卡 + 思路 4 Checklist) ---
+    function openPreMatchModal() {
+      const tr = t();
+      document.getElementById("preMatchTitle").textContent = `${tr.pmTitle}｜${currentStudent}`;
+      document.getElementById("pmTabPlanBtn").textContent = tr.pmTabPlan;
+      document.getElementById("pmTabChecklistBtn").textContent = tr.pmTabChecklist;
+      preMatchOpponents = [];
+      setPreMatchTab("plan");
+      const m = document.getElementById("preMatchModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closePreMatchModal() {
+      const m = document.getElementById("preMatchModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function setPreMatchTab(tab) {
+      preMatchTab = tab;
+      document.getElementById("pmTabPlanBtn").className =
+        tab === "plan" ? "rounded-lg bg-white py-2 text-amber-800 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      document.getElementById("pmTabChecklistBtn").className =
+        tab === "checklist" ? "rounded-lg bg-white py-2 text-emerald-800 shadow-sm" : "rounded-lg py-2 text-slate-600";
+      document.getElementById("pmPlanPanel").classList.toggle("hidden", tab !== "plan");
+      document.getElementById("pmChecklistPanel").classList.toggle("hidden", tab !== "checklist");
+      renderPreMatchPanels();
+    }
+
+    function togglePreMatchOpp(idx) {
+      const op = renderedOpponents[idx];
+      if (!op) return;
+      const pos = preMatchOpponents.indexOf(op);
+      if (pos === -1) preMatchOpponents.push(op);
+      else preMatchOpponents.splice(pos, 1);
+      renderPreMatchPanels();
+    }
+
+    function renderPreMatchPanels() {
+      const tr = t();
+      const hub = getCurrentHub();
+      const plan = hub.game_plan;
+      const opCounts = getStudentOpponentCounts();
+      const opList = Object.keys(opCounts).sort((a, b) => opCounts[b] - opCounts[a]);
+      renderedOpponents = opList;
+
+      const oppChips = opList.length
+        ? `<div class="space-y-1.5">
+            <div class="font-semibold text-slate-700">${esc(tr.pmOpponentsLbl)}</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${opList
+                .map((op, idx) => {
+                  const sel = preMatchOpponents.indexOf(op) !== -1;
+                  return `<button onclick="togglePreMatchOpp(${idx})" class="rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${sel ? "bg-amber-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-amber-50"}">${esc(op)} (${opCounts[op]})</button>`;
+                })
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
+      const planBody = plan
+        ? `
+          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+              <span class="text-[11px] font-medium text-slate-500">${esc(tr.pmGeneratedAt(plan.generated_at || "-", plan.scope_label || "-"))}</span>
+              <button onclick="printPreMatchGamePlan()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-50">${esc(tr.pmPrintPlanBtn)}</button>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-rose-900">${esc(tr.pmWeapons)}</div>
+              ${(plan.top_weapons || []).map((w, i) => `<div class="rounded-lg bg-white p-2 ring-1 ring-rose-200"><span class="font-bold">${i + 1}. ${esc(w.title)}：</span>${esc(w.how_to_use)}</div>`).join("")}
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-amber-950">${esc(tr.pmTraps)}</div>
+              ${(plan.top_traps || []).map((tp) => `<div class="rounded-lg bg-white p-2 ring-1 ring-amber-200"><span class="font-bold text-rose-700">⚠️ ${esc(tp.trap)}</span> ➜ ${esc(tp.fix)}</div>`).join("")}
+            </div>
+            ${plan.row_reminder ? `<div class="rounded-lg bg-amber-100/80 p-2.5 text-amber-950"><span class="font-bold">${esc(tr.pmRow)}：</span>${esc(plan.row_reminder)}</div>` : ""}
+            <div class="space-y-1">
+              <div class="font-bold text-indigo-900">${esc(tr.pmMental)}</div>
+              <div class="grid gap-1.5 sm:grid-cols-3">
+                ${(plan.mental_cues || []).map((c) => `<div class="rounded-lg bg-indigo-50 p-2 text-center font-bold text-indigo-950 ring-1 ring-indigo-200">${esc(c)}</div>`).join("")}
+              </div>
+            </div>
+            ${(plan.opponent_cheatsheet || []).length ? `
+              <div class="space-y-1">
+                <div class="font-bold text-slate-900">${esc(tr.pmOppCheat)}</div>
+                ${plan.opponent_cheatsheet.map((o) => `<div class="rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200"><span class="font-bold">${esc(o.opponent)}：</span>${esc(o.strategy)}</div>`).join("")}
+              </div>` : ""}
+          </div>`
+        : `<p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-slate-600">${esc(tr.pmNoPlanYet)}</p>`;
+
+      document.getElementById("pmPlanPanel").innerHTML = `
+        <div class="rounded-xl bg-slate-50 p-3 space-y-2.5 ring-1 ring-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <select id="pmScopeSelect" onchange="preMatchScope=this.value" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold">
+              <option value="recent8" ${preMatchScope === "recent8" ? "selected" : ""}>${esc(tr.pmScopeRecent)}</option>
+              <option value="starred" ${preMatchScope === "starred" ? "selected" : ""}>${esc(tr.pmScopeStarred)}</option>
+              <option value="all" ${preMatchScope === "all" ? "selected" : ""}>${esc(tr.pmScopeAll)}</option>
+            </select>
+            <button id="btnGenGamePlan" onclick="generatePreMatchPlan()" class="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700">${esc(tr.pmGenerateBtn)}</button>
+          </div>
+          ${oppChips}
+        </div>
+        ${planBody}`;
+
+      // 思路 4：10 分鐘賽前 Checklist
+      const drills = (plan && plan.warmup_drills && plan.warmup_drills.length) ? plan.warmup_drills : tr.pmDefaultDrills;
+      const savedChecks = JSON.parse(localStorage.getItem(`fencing_pm_checks_${currentStudent}`) || "{}");
+      const allChecklistItems = [
+        ...drills.map((d, i) => ({ key: `drill_${i}`, text: `🏃 ${d}` })),
+        ...tr.pmMentalChecks.map((m, i) => ({ key: `mental_${i}`, text: `🎯 ${m}` })),
+      ];
+
+      document.getElementById("pmChecklistPanel").innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-800">${esc(tr.pmChecklistTitle)}</span>
+          <button onclick="resetPreMatchChecks()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">${esc(tr.pmChecklistReset)}</button>
+        </div>
+        <div class="space-y-2">
+          ${allChecklistItems
+            .map(
+              (item) => `
+              <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${savedChecks[item.key] ? "border-emerald-300 bg-emerald-50/70" : "border-slate-200 bg-white hover:bg-slate-50"}">
+                <input type="checkbox" ${savedChecks[item.key] ? "checked" : ""} onchange="togglePreMatchCheck('${item.key}', this.checked)" class="mt-0.5 h-4 w-4 accent-emerald-600" />
+                <span class="text-xs font-medium leading-relaxed ${savedChecks[item.key] ? "line-through text-emerald-900" : "text-slate-800"}">${esc(item.text)}</span>
+              </label>`
+            )
+            .join("")}
+        </div>`;
+    }
+
+    function togglePreMatchCheck(key, checked) {
+      const storageKey = `fencing_pm_checks_${currentStudent}`;
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      saved[key] = checked;
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+      renderPreMatchPanels();
+    }
+
+    function resetPreMatchChecks() {
+      localStorage.removeItem(`fencing_pm_checks_${currentStudent}`);
+      renderPreMatchPanels();
+    }
+
+    async function generatePreMatchPlan() {
+      const tr = t();
+      const secret = requireSecret();
+      if (!secret) return;
+      const btn = document.getElementById("btnGenGamePlan");
+      btn.disabled = true;
+      btn.textContent = tr.pmGenerating;
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "generateGamePlan",
+            secret,
+            student: currentStudent,
+            scope: preMatchScope,
+            targetOpponents: preMatchOpponents,
+            viewStudent: INITIAL_STUDENT || "",
+            accessCode: INITIAL_CODE || secret,
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (data.error === "Unauthorized") localStorage.removeItem("fencing_api_secret");
+          throw new Error(data.error || "生成作戰卡失敗");
+        }
+        if (data.studentHubs) studentHubs = data.studentHubs;
+        renderPreMatchPanels();
+      } catch (err) {
+        alert(err.message || String(err));
+      } finally {
+        const b = document.getElementById("btnGenGamePlan");
+        if (b) { b.disabled = false; b.textContent = tr.pmGenerateBtn; }
+      }
+    }
+
+    function printPreMatchGamePlan() {
+      const tr = t();
+      const plan = getCurrentHub().game_plan;
+      if (!plan) return;
+      document.getElementById("printArea").innerHTML = `
+        <div style="border:2px solid #0f172a; border-radius:12px; padding:18px; max-width:720px; margin:0 auto;">
+          <h2 style="font-size:20px; font-weight:bold; margin:0 0 4px;">🏆 ${esc(currentStudent)} 賽前作戰雞精卡</h2>
+          <p style="font-size:11px; color:#64748b; margin:0 0 12px;">${esc(tr.pmGeneratedAt(plan.generated_at || "-", plan.scope_label || "-"))}</p>
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:13px;">${esc(tr.pmWeapons)}</strong>
+            <ul style="margin:4px 0 0 18px; font-size:12px; list-style:decimal;">
+              ${(plan.top_weapons || []).map((w) => `<li><strong>${esc(w.title)}：</strong>${esc(w.how_to_use)}</li>`).join("")}
+            </ul>
+          </div>
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:13px;">${esc(tr.pmTraps)}</strong>
+            <ul style="margin:4px 0 0 18px; font-size:12px; list-style:disc;">
+              ${(plan.top_traps || []).map((tp) => `<li><strong>${esc(tp.trap)}</strong> ➜ ${esc(tp.fix)}</li>`).join("")}
+            </ul>
+          </div>
+          ${plan.row_reminder ? `<div style="background:#fffbeb; border:1px solid #fcd34d; padding:8px; border-radius:8px; font-size:12px; margin-bottom:10px;"><strong>${esc(tr.pmRow)}：</strong>${esc(plan.row_reminder)}</div>` : ""}
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:13px;">${esc(tr.pmMental)}</strong>
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              ${(plan.mental_cues || []).map((c) => `<div style="flex:1; border:1px solid #a5b4fc; background:#eef2ff; padding:6px; text-align:center; font-weight:bold; font-size:12px; border-radius:6px;">${esc(c)}</div>`).join("")}
+            </div>
+          </div>
+          ${(plan.opponent_cheatsheet || []).length ? `
+            <div>
+              <strong style="font-size:13px;">${esc(tr.pmOppCheat)}</strong>
+              <ul style="margin:4px 0 0 18px; font-size:12px; list-style:disc;">
+                ${plan.opponent_cheatsheet.map((o) => `<li><strong>${esc(o.opponent)}：</strong>${esc(o.strategy)}</li>`).join("")}
+              </ul>
+            </div>` : ""}
+        </div>`;
+      closePreMatchModal();
+      setTimeout(() => window.print(), 100);
+    }
+
+    // --- 🔗 手動拼合重複對手 / 重複招式 Modal ---
+    function openMergeModal(mode) {
+      mergeMode = mode;
+      const tr = t();
+      if (mode === "opponents") {
+        const counts = getStudentOpponentCounts();
+        mergeCandidateList = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+        document.getElementById("mergeModalTitle").textContent = tr.mergeOppTitle;
+        document.getElementById("mergeModalDesc").textContent = tr.mergeOppDesc;
+        document.getElementById("lblMergeFrom").textContent = tr.mergeOppFromLbl;
+        document.getElementById("lblMergeTo").textContent = tr.mergeOppToLbl;
+        document.getElementById("mergeFromList").innerHTML = mergeCandidateList
+          .map(
+            (name, idx) => `
+            <label class="flex cursor-pointer items-center justify-between rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200 hover:bg-amber-50">
+              <span class="flex items-center gap-2"><input type="checkbox" name="mergeFromChk" value="${idx}" class="h-4 w-4 accent-amber-600" /> <span class="font-semibold text-slate-800">${esc(name)}</span></span>
+              <span class="text-[11px] text-slate-500">${counts[name]}</span>
+            </label>`
+          )
+          .join("");
+      } else {
+        const { allNodes } = aggregateMindMapData();
+        const uniqueSkills = Array.from(new Set(allNodes.map((n) => n.skill_name)));
+        mergeCandidateList = uniqueSkills;
+        document.getElementById("mergeModalTitle").textContent = tr.mergeSkillTitle;
+        document.getElementById("mergeModalDesc").textContent = tr.mergeSkillDesc;
+        document.getElementById("lblMergeFrom").textContent = tr.mergeSkillFromLbl;
+        document.getElementById("lblMergeTo").textContent = tr.mergeSkillToLbl;
+        document.getElementById("mergeFromList").innerHTML = mergeCandidateList
+          .map(
+            (name, idx) => `
+            <label class="flex cursor-pointer items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200 hover:bg-indigo-50">
+              <input type="checkbox" name="mergeFromChk" value="${idx}" class="h-4 w-4 accent-indigo-600" />
+              <span class="font-semibold text-slate-800">${esc(name)}</span>
+            </label>`
+          )
+          .join("");
+      }
+
+      document.getElementById("mergeToInput").value = "";
+      document.getElementById("mergeQuickPick").innerHTML = mergeCandidateList
+        .slice(0, 12)
+        .map((name, idx) => `<button type="button" onclick="document.getElementById('mergeToInput').value=mergeCandidateList[${idx}]" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200">${esc(name)}</button>`)
+        .join("");
+      document.getElementById("btnMergeCancel").textContent = tr.cancel;
+      document.getElementById("btnMergeConfirm").textContent = tr.save;
+      document.getElementById("mergeError").classList.add("hidden");
+
+      const m = document.getElementById("mergeModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeMergeModal() {
+      const m = document.getElementById("mergeModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function submitMerge() {
+      const tr = t();
+      const errEl = document.getElementById("mergeError");
+      const btn = document.getElementById("btnMergeConfirm");
+      errEl.classList.add("hidden");
+
+      const checkedIdxs = Array.from(document.querySelectorAll('input[name="mergeFromChk"]:checked')).map((el) => Number(el.value));
+      const fromNames = checkedIdxs.map((i) => mergeCandidateList[i]).filter(Boolean);
+      const toName = document.getElementById("mergeToInput").value.trim();
+
+      if (fromNames.length === 0 || !toName) {
+        errEl.textContent = "請先勾選至少一個舊名稱，並輸入統一後的目標名稱。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const secret = requireSecret();
+      if (!secret) return;
+
+      btn.disabled = true;
+      btn.textContent = tr.saving;
+
+      try {
+        const payload =
+          mergeMode === "opponents"
+            ? {
+                action: "mergeOpponents",
+                secret,
+                student: currentStudent,
+                fromNames,
+                toName,
+                viewStudent: INITIAL_STUDENT || "",
+                accessCode: INITIAL_CODE || secret,
+              }
+            : {
+                action: "saveMindMapOverrides",
+                secret,
+                student: currentStudent,
+                mergeSkill: { fromNames, toName },
+                viewStudent: INITIAL_STUDENT || "",
+                accessCode: INITIAL_CODE || secret,
+              };
+
+        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "合併失敗");
+        if (data.records) allRecords = data.records;
+        if (data.studentHubs) studentHubs = data.studentHubs;
+        selectedOpponent = "";
+        closeMergeModal();
+        renderAll();
+        alert(mergeMode === "opponents" ? tr.mergeOppDone(data.updatedCount || 0, toName) : tr.mergeSkillDone(toName));
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = tr.save;
+      }
+    }
+
     // --- 🏅 教練評語彈窗 ---
     function openCoachCommentModal(id) {
       const tr = t();
@@ -1990,7 +3025,11 @@
       const errEl = document.getElementById("coachCommentErr");
       const btn = document.getElementById("btnCoachSubmit");
 
-      if (!comment) { errEl.textContent = tr.coachCommentPlaceholder; errEl.classList.remove("hidden"); return; }
+      if (!comment) {
+        errEl.textContent = tr.coachCommentPlaceholder;
+        errEl.classList.remove("hidden");
+        return;
+      }
 
       localStorage.setItem("fencing_coach_name", author);
       errEl.classList.add("hidden");
@@ -2027,7 +3066,11 @@
     function renderUploadQueue() {
       const tr = t();
       const box = document.getElementById("uploadQueueBox");
-      if (uploadQueue.length === 0) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      if (uploadQueue.length === 0) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
       box.classList.remove("hidden");
       const doneCount = uploadQueue.filter((q) => q.status === "done").length;
       const allFinished = uploadQueue.every((q) => q.status === "done" || q.status === "error");
@@ -2091,6 +3134,7 @@
         }
         allRecords = data.records || [data.record, ...allRecords];
         if (data.students && data.students.length) studentList = data.students;
+        if (data.studentHubs) studentHubs = data.studentHubs;
         item.status = "done";
         item.message = data.record.date || "完成";
         item.recordId = data.record.id;
@@ -2117,13 +3161,18 @@
       if (!secret) return;
 
       uploadQueue = files.map((file) => ({
-        file, student: currentStudent, status: "pending", message: "", recordId: "",
+        file,
+        student: currentStudent,
+        status: "pending",
+        message: "",
+        recordId: "",
       }));
       renderUploadQueue();
 
       for (let i = 0; i < uploadQueue.length; i++) {
         await processQueueItem(i, secret);
       }
+
       if (uploadQueue.length === 1 && uploadQueue[0].status === "done" && uploadQueue[0].recordId) {
         openDetail(uploadQueue[0].recordId);
       }
@@ -2140,15 +3189,19 @@
           const clean = isNew ? item.slice(0, -1).trim() : item;
           const sepIdx = clean.search(/[:：]/);
           if (sepIdx > 0) {
-            return { category: clean.slice(0, sepIdx).trim(), skill_name: clean.slice(sepIdx + 1).trim(), is_new_skill: isNew };
+            return {
+              category: mapLegacyCat(clean.slice(0, sepIdx).trim()),
+              skill_name: clean.slice(sepIdx + 1).trim(),
+              is_new_skill: isNew,
+            };
           }
-          return { category: "進階戰術", skill_name: clean, is_new_skill: isNew };
+          return { category: "進階戰術與時機", skill_name: clean, is_new_skill: isNew };
         })
         .filter((s) => s.skill_name);
     }
 
     function formatSkillTagsForInput(skills) {
-      return (skills || []).map((s) => `${s.category || "進階戰術"}:${s.skill_name}${s.is_new_skill ? "★" : ""}`).join(", ");
+      return (skills || []).map((s) => `${mapLegacyCat(s.category)}:${s.skill_name}${s.is_new_skill ? "★" : ""}`).join(", ");
     }
 
     function openManualModal() {
@@ -2179,6 +3232,7 @@
       document.getElementById("dirNextStrat").placeholder = tr.phNextStrat;
       document.getElementById("lblDirYoutube").textContent = tr.lblManYoutubeAi;
       document.getElementById("btnManCancel").textContent = tr.cancel;
+
       document.getElementById("dirLostCat").innerHTML = `
         <option value="">失分分類（選填）</option>
         <option value="戰術判斷">戰術判斷</option>
@@ -2348,7 +3402,8 @@
             method: "POST",
             body: JSON.stringify({
               action: "analyze",
-              secret, student,
+              secret,
+              student,
               date: document.getElementById("manDate").value,
               sessionType: document.getElementById("manType").value,
               youtubeUrl: document.getElementById("manYoutubeAi").value.trim(),
@@ -2366,6 +3421,7 @@
           }
           allRecords = data.records || [data.record, ...allRecords];
           if (data.students && data.students.length) studentList = data.students;
+          if (data.studentHubs) studentHubs = data.studentHubs;
           currentStudent = student;
           closeManualModal();
           renderAll();
@@ -2447,6 +3503,7 @@
         }
         allRecords = data.records || [data.record, ...allRecords];
         if (data.students && data.students.length) studentList = data.students;
+        if (data.studentHubs) studentHubs = data.studentHubs;
         currentStudent = student;
         closeManualModal();
         renderAll();
@@ -2525,12 +3582,18 @@
       saveBtn.textContent = tr.saving;
 
       const id = document.getElementById("editId").value;
+      const orig = allRecords.find((r) => r.id === id) || {};
+      const parsedSkills = parseSkillTagsInput(document.getElementById("editSkills").value).map((ns) => {
+        const prev = (orig.skills_detected || []).find((p) => p.skill_name === ns.skill_name);
+        return prev ? Object.assign({}, prev, ns) : ns;
+      });
+
       const updates = {
         date: document.getElementById("editDate").value,
         student: document.getElementById("editStudent").value.trim(),
         session_type: document.getElementById("editType").value,
         youtube_url: document.getElementById("editYoutube").value.trim(),
-        skills_detected: parseSkillTagsInput(document.getElementById("editSkills").value),
+        skills_detected: parsedSkills,
         summary: document.getElementById("editSummary").value.trim(),
         key_takeaways: linesToArray(document.getElementById("editKeyTakeaways").value),
         student_reflections: linesToArray(document.getElementById("editReflections").value),
@@ -2557,6 +3620,7 @@
         }
         allRecords = data.records || allRecords;
         if (data.students && data.students.length) studentList = data.students;
+        if (data.studentHubs) studentHubs = data.studentHubs;
         if (updates.student && studentList.indexOf(updates.student) !== -1) currentStudent = updates.student;
         closeEditModal();
         renderAll();
@@ -2592,6 +3656,7 @@
         if (!data.ok) throw new Error(data.error || "Delete failed");
         allRecords = data.records || allRecords.filter((r) => r.id !== id);
         if (data.students && data.students.length) studentList = data.students;
+        if (data.studentHubs) studentHubs = data.studentHubs;
         closeDetail();
         renderAll();
         alert(tr.deleteSuccess);
@@ -2626,13 +3691,16 @@
     function executePrint() {
       const tr = t();
       const level = (document.querySelector('input[name="printLevel"]:checked') || {}).value || "standard";
-      const targets = activeDetailId ? allRecords.filter((r) => r.id === activeDetailId) : getDisplayedRecords();
+      const targets = activeDetailId
+        ? allRecords.filter((r) => r.id === activeDetailId)
+        : getDisplayedRecords();
 
       const bodyHtml = targets
         .map((rec) => {
           const badge = getSessionBadge(rec.session_type);
           const sp = rec.sparring_details || {};
           const comments = rec.coach_comments || [];
+          const rowCases = rec.right_of_way_cases || [];
           return `
             <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; margin-bottom:14px; page-break-inside:avoid;">
               <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
@@ -2644,13 +3712,14 @@
               ${rec.next_focus ? `<p style="font-size:12px; margin:4px 0;"><strong>${esc(tr.nextFocus)}</strong>${esc(rec.next_focus)}</p>` : ""}
               ${level !== "compact" ? `
                 ${(rec.student_reflections || []).length ? `<div style="font-size:12px; margin:6px 0;"><strong>${esc(tr.studentReflections)}：</strong><ul style="margin:2px 0 0 18px; list-style:disc;">${rec.student_reflections.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
+                ${rowCases.length ? `<div style="font-size:12px; margin:6px 0; background:#fffbeb; padding:6px; border-radius:6px;"><strong>${esc(tr.rowBoxTitle)}</strong> ${rowCases.map((c) => `[${esc(c.scenario)}] ${esc(c.rule_applied)} ➜ ${esc(c.student_takeaway)}`).join("；")}</div>` : ""}
                 ${(rec.coach_feedback || []).length ? `<div style="font-size:12px; margin:6px 0;"><strong>${esc(tr.coachFeedback)}：</strong><ul style="margin:2px 0 0 18px; list-style:disc;">${rec.coach_feedback.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
                 ${comments.length ? `<div style="font-size:12px; margin:6px 0; background:#fffbeb; padding:6px; border-radius:6px;"><strong>${esc(tr.coachCommentHeader)}</strong> ${comments.map((c) => `[${esc(c.author)}] ${esc(c.text)}`).join("；")}</div>` : ""}
                 ${sp.opponent_name ? `<p style="font-size:12px; margin:6px 0;"><strong>${esc(tr.sparringTitle(sp.opponent_name))}</strong> (${esc(sp.score || "-")}) — ${esc((sp.why_lost && sp.why_lost.detail) || "")} / ${esc(sp.next_bout_strategy || "")}</p>` : ""}
                 ${rec.ai_reflection_prompt ? `<p style="font-size:12px; margin:6px 0;"><strong>${esc(tr.aiPromptTitle)}：</strong>${esc(rec.ai_reflection_prompt)}</p>` : ""}
               ` : ""}
               ${level === "full" ? `
-                ${(rec.skills_detected || []).length ? `<p style="font-size:11px; color:#475569; margin:6px 0;">Skills: ${esc(rec.skills_detected.map((s) => `${s.category}:${s.skill_name}`).join(" | "))}</p>` : ""}
+                ${(rec.skills_detected || []).length ? `<p style="font-size:11px; color:#475569; margin:6px 0;">Skills: ${esc(rec.skills_detected.map((s) => `${mapLegacyCat(s.category)}:${s.skill_name}`).join(" | "))}</p>` : ""}
                 ${rec.raw_transcript ? `<div style="font-size:11px; color:#334155; background:#f8fafc; padding:8px; border-radius:6px; margin-top:6px; white-space:pre-line;"><strong>${esc(tr.viewTranscript)}：</strong>\n${esc(rec.raw_transcript)}</div>` : ""}
               ` : ""}
             </div>`;
@@ -2676,6 +3745,7 @@
     function renderAll() {
       renderTopBar();
       renderTabs();
+      renderPinnedFocus();
       renderToolbar();
       renderStats();
       renderShareSelectBar();
@@ -2715,6 +3785,7 @@
         isCoachMode = Boolean(data.isCoachMode);
         allRecords = data.records || [];
         studentList = data.students && data.students.length ? data.students : ["Hailey", "Hayden"];
+        studentHubs = data.studentHubs || {};
 
         if (isCoachMode && data.coachStudent) {
           currentStudent = data.coachStudent;
