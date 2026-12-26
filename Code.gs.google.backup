@@ -1,0 +1,1186 @@
+/**
+ * 花劍學習筆記系統 Backend (Code.gs)
+ * - 100% 配對 index (9).html 全部功能（7 大花劍主幹、進攻權、Top 3 置頂、賽前作戰、星標、對手拼合、教練 HMAC 分享）
+ * - 自動識別並搶救 Sheet1 第 20 欄 (T 欄) 移位舊資料，無需手動改 Sheet
+ * - Gemini 3.5 Flash-Lite 為主力 ＋ 503/429 自動切換 3.8 Flash 備援
+ *
+ * Script Properties (專案設定 -> 指令碼屬性)：
+ *   1. GEMINI_API_KEY   : Google AI Studio API Key
+ *   2. GITHUB_PAGES_URL : GitHub Pages 網址（例: https://xxx.github.io/fencing，勿加結尾 /）
+ * 選填：
+ *   3. APP_API_SECRET   : 管理密碼（預設 "1115"）
+ *   4. DELETE_PASSCODE  : 刪除密碼（預設 "1115"）
+ *   5. DRIVE_FOLDER_ID  : Google Drive JSON 備份資料夾 ID
+ */
+
+const SHEET_NAME = "Sheet1";
+const HUB_SHEET_NAME = "StudentHubs";
+const ALIAS_SHEET_NAME = "OpponentAliases";
+
+const FOIL_7_BRANCHES = [
+  "步法與距離",
+  "劍身控制與奪劍",
+  "進攻系統",
+  "防守與還擊",
+  "進階戰術與時機",
+  "進攻權與裁判判罰",
+  "心理素質與身體管理"
+];
+
+const COMBAT_CONTEXTS = [
+  "主動進攻",
+  "應對快衝與防守",
+  "關鍵分與節奏心態"
+];
+
+const GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash"
+];
+
+// ==========================================
+// 1. HTTP 入口 (doGet / doPost)
+// ==========================================
+
+function doGet(e) {
+  try {
+    const p = (e && e.parameter) || {};
+    if (p.action === "ping") {
+      return jsonOut({ ok: true, message: "Fencing Notes API OK" });
+    }
+
+    const allRecords = listAllRecords();
+    const hubs = loadStudentHubs();
+
+    // 🏅 教練分享連結模式 (?mode=coach&student=...&ids=...&sig=...)
+    if (p.mode === "coach") {
+      const student = capitalizeStudent(p.student || "Hailey");
+      const idsStr = String(p.ids || "").trim();
+      const sig = String(p.sig || "").trim();
+      if (!verifyCoachSignature(student, idsStr, sig)) {
+        return jsonOut({ ok: false, error: "教練分享連結無效或已過期。" });
+      }
+      const idSet = {};
+      idsStr.split(",").map(s => s.trim()).filter(Boolean).forEach(id => { idSet[id] = true; });
+      const sharedRecords = allRecords.filter(r => idSet[r.id]);
+      return jsonOut({
+        ok: true,
+        isCoachMode: true,
+        coachStudent: student,
+        students: [student],
+        records: sharedRecords,
+        studentHubs: {}
+      });
+    }
+
+    const studentSet = { "Hailey": true, "Hayden": true };
+    allRecords.forEach(r => {
+      if (r.student && r.student !== "未分類") {
+        studentSet[capitalizeStudent(r.student)] = true;
+      }
+    });
+
+    return jsonOut({
+      ok: true,
+      isCoachMode: false,
+      students: Object.keys(studentSet),
+      records: allRecords,
+      studentHubs: hubs
+    });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    const data = parseRequestBody(e);
+    const action = data.action || (data.audioBase64 ? "analyze" : "");
+
+    if (action === "verifySecret") {
+      return jsonOut({ ok: isValidSecret(data.secret) });
+    }
+
+    // 🏅 教練留言允許使用 Coach HMAC 簽章或管理密碼
+    if (action === "coachComment") {
+      return handleCoachComment(data);
+    }
+
+    // 🔐 以下操作檢查管理密碼（iPhone Shortcut 僅送 audioBase64 且無帶 secret 欄位時自動放行）
+    const isShortcutAudio = (action === "analyze") && data.audioBase64 && data.secret === undefined;
+    if (!isShortcutAudio && action !== "delete") {
+      const providedSecret = data.secret !== undefined ? data.secret : data.accessCode;
+      if (providedSecret !== undefined && !isValidSecret(providedSecret)) {
+        return jsonOut({ ok: false, error: "Unauthorized" });
+      }
+    }
+
+    if (action === "analyze") return handleAnalyze(data);
+    if (action === "analyzeText") {
+      data.manualText = data.text || data.manualText || "";
+      return handleAnalyze(data);
+    }
+    if (action === "createManual") return handleCreateManual(data);
+    if (action === "update") return handleUpdateRecord(data);
+    if (action === "delete") return handleDeleteRecord(data);
+    if (action === "toggleStar") return handleToggleStar(data);
+    if (action === "savePinnedFocus") return handleSavePinnedFocus(data);
+    if (action === "saveMindMapOverrides") return handleSaveMindMapOverrides(data);
+    if (action === "backfillMindMap") return handleBackfillMindMap(data);
+    if (action === "generateGamePlan") return handleGenerateGamePlan(data);
+    if (action === "mergeOpponents") return handleMergeOpponents(data);
+    if (action === "createCoachLink") return handleCreateCoachLink(data);
+
+    return jsonOut({ ok: false, error: "Unknown POST action: " + action });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  }
+}
+
+function parseRequestBody(e) {
+  if (!e) return {};
+  if (e.postData && e.postData.contents) {
+    const raw = e.postData.contents.trim();
+    if (raw.startsWith("{")) return JSON.parse(raw);
+  }
+  return e.parameter || {};
+}
+
+function jsonOut(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function isValidSecret(provided) {
+  const props = PropertiesService.getScriptProperties();
+  const appSecret = props.getProperty("APP_API_SECRET") || props.getProperty("DELETE_PASSCODE") || "1115";
+  const delPass = props.getProperty("DELETE_PASSCODE") || "1115";
+  const p = String(provided || "").trim();
+  if (!p) return false;
+  return p === String(appSecret).trim() || p === String(delPass).trim();
+}
+
+function getHmacSecret() {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty("COACH_HMAC_SECRET");
+  if (!key) {
+    key = "hmac_" + Utilities.getUuid().replace(/-/g, "");
+    props.setProperty("COACH_HMAC_SECRET", key);
+  }
+  return key;
+}
+
+function computeCoachSignature(student, idsStr) {
+  const payload = student + "|" + idsStr;
+  const raw = Utilities.computeHmacSha256Signature(payload, getHmacSecret());
+  return raw.map(b => ("0" + (b & 0xff).toString(16)).slice(-2)).join("").slice(0, 24);
+}
+
+function verifyCoachSignature(student, idsStr, sig) {
+  if (!student || !idsStr || !sig) return false;
+  return computeCoachSignature(student, idsStr) === sig;
+}
+
+// ==========================================
+// 2. Sheet1 讀寫 + T 欄移位舊資料自動救援
+// ==========================================
+
+function getMainSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+}
+
+function getHeaderMap(sheet) {
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const map = {};
+  headers.forEach((h, idx) => {
+    const key = String(h || "").trim();
+    if (key) map[key] = idx + 1;
+  });
+  return { map: map, totalCols: headers.length };
+}
+
+function tryParseJson(val) {
+  if (!val || typeof val !== "string") return null;
+  const s = val.trim();
+  if (!(s.startsWith("{") && s.endsWith("}")) && !(s.startsWith("[") && s.endsWith("]"))) return null;
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function toStringArray(val) {
+  if (Array.isArray(val)) return val.map(x => String(x || "").trim()).filter(Boolean);
+  if (!val) return [];
+  const parsed = tryParseJson(String(val));
+  if (Array.isArray(parsed)) return parsed.map(x => String(x || "").trim()).filter(Boolean);
+  return String(val).split(/\r?\n|；/).map(s => s.replace(/^[•\-\*]\s*/, "").trim()).filter(Boolean);
+}
+
+function capitalizeStudent(name) {
+  const s = String(name || "").trim();
+  if (/^hailey$/i.test(s)) return "Hailey";
+  if (/^hayden$/i.test(s)) return "Hayden";
+  return s;
+}
+
+function normalizeCategory(cat) {
+  const c = String(cat || "").trim();
+  if (FOIL_7_BRANCHES.indexOf(c) !== -1) return c;
+  if (/步法|距離|footwork|distance/i.test(c)) return "步法與距離";
+  if (/劍身|奪劍|壓劍|拍劍|blade|beat|bind/i.test(c)) return "劍身控制與奪劍";
+  if (/直接進攻|複合|假動作|進攻系統|attack|feint|disengage|offens/i.test(c)) return "進攻系統";
+  if (/防守|還擊|格擋|defense|parry|riposte/i.test(c)) return "防守與還擊";
+  if (/戰術|時機|節奏|tactic|tempo|timing|counter/i.test(c)) return "進階戰術與時機";
+  if (/進攻權|裁判|判罰|雙燈|規則|實戰思維|priority|right of way|rule/i.test(c)) return "進攻權與裁判判罰";
+  if (/心理|身體|體能|專注|情緒|mental|physical|mindset/i.test(c)) return "心理素質與身體管理";
+  return "進階戰術與時機";
+}
+
+function inferContext(cat, ctx) {
+  if (COMBAT_CONTEXTS.indexOf(ctx) !== -1) return ctx;
+  if (cat === "進攻系統" || cat === "劍身控制與奪劍") return "主動進攻";
+  if (cat === "防守與還擊") return "應對快衝與防守";
+  return "關鍵分與節奏心態";
+}
+
+function formatDateValue(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone() || "Asia/Hong_Kong", "yyyy-MM-dd");
+  }
+  return String(val || "").slice(0, 10);
+}
+
+function detectRowShift(row) {
+  // 若第 3 欄(C) 是學生名且第 4 欄(D) 是堂類型，或第 20 欄(T) 藏有 JSON，即為移位舊行
+  const cVal = String(row[2] || "").trim();
+  const dVal = String(row[3] || "").trim();
+  const colT = row.length >= 20 ? tryParseJson(row[19]) : null;
+  if (colT && typeof colT === "object" && !Array.isArray(colT)) return true;
+  if (/^(hailey|hayden)$/i.test(cVal) && /^(group|private|sparring)$/i.test(dVal)) return true;
+  return false;
+}
+
+function parseRowToRecord(row, map) {
+  const isShifted = detectRowShift(row);
+
+  // 優先搶救 raw_json（移位行檢查 T 欄 index 19；正常行檢查 S 欄 map.raw_json）
+  let jsonObj = null;
+  if (isShifted && row.length >= 20) jsonObj = tryParseJson(row[19]);
+  if (!jsonObj && map.raw_json) jsonObj = tryParseJson(row[map.raw_json - 1]);
+  if (!jsonObj && row.length >= 20) jsonObj = tryParseJson(row[19]);
+  if (!jsonObj) {
+    for (let i = row.length - 1; i >= 0; i--) {
+      const cand = tryParseJson(row[i]);
+      if (cand && typeof cand === "object" && !Array.isArray(cand) && (cand.session_type || cand.skills_detected || cand.key_takeaways)) {
+        jsonObj = cand;
+        break;
+      }
+    }
+  }
+
+  const rec = jsonObj ? Object.assign({}, jsonObj) : {};
+
+  if (isShifted) {
+    rec.id = String(row[0] || rec.id || "").trim();
+    rec.date = formatDateValue(row[1]) || rec.date || "";
+    const zStu = map.student ? capitalizeStudent(row[map.student - 1]) : "";
+    const cStu = capitalizeStudent(row[2]);
+    rec.student = zStu || (rec.student ? capitalizeStudent(rec.student) : "") || cStu || "Hailey";
+    rec.session_type = String(row[3] || rec.session_type || "group").trim();
+    rec.summary = rec.summary || String(row[4] || "");
+    rec.why_to_learn = rec.why_to_learn || String(row[5] || "");
+    if (!rec.skills_detected || !rec.skills_detected.length) rec.skills_detected = tryParseJson(row[6]) || [];
+    if (!rec.key_takeaways || !rec.key_takeaways.length) rec.key_takeaways = toStringArray(row[7]);
+    if (!rec.coach_feedback || !rec.coach_feedback.length) rec.coach_feedback = toStringArray(row[8]);
+    rec.next_focus = rec.next_focus || String(row[9] || "");
+
+    const sp = Object.assign({}, rec.sparring_details || {});
+    sp.opponent_name = sp.opponent_name || String(row[10] || "");
+    sp.score = sp.score || String(row[11] || "");
+    if (!sp.what_worked || !sp.what_worked.length) sp.what_worked = toStringArray(row[12]);
+    if (!sp.why_lost || typeof sp.why_lost !== "object") {
+      sp.why_lost = { category: String(row[13] || ""), detail: String(row[14] || "") };
+    }
+    sp.next_bout_strategy = sp.next_bout_strategy || String(row[15] || "");
+    rec.sparring_details = sp;
+
+    rec.ai_reflection_prompt = rec.ai_reflection_prompt || String(row[16] || "");
+    rec.raw_transcript = rec.raw_transcript || rec.transcript || String(row[17] || "");
+    rec._driveUrl = rec._driveUrl || rec.json_drive_url || String(row[18] || "");
+  } else {
+    const getC = (name) => (map[name] ? row[map[name] - 1] : "");
+    rec.id = String(getC("id") || rec.id || "").trim();
+    rec.date = formatDateValue(getC("date")) || rec.date || "";
+    rec.student = capitalizeStudent(getC("student") || rec.student || "Hailey");
+    rec.session_type = String(getC("session_type") || rec.session_type || "group").trim();
+    rec.summary = String(getC("summary") || rec.summary || "");
+    rec.why_to_learn = String(getC("why_to_learn") || rec.why_to_learn || "");
+    if (!rec.skills_detected || !rec.skills_detected.length) rec.skills_detected = tryParseJson(getC("skills_detected")) || [];
+    if (!rec.key_takeaways || !rec.key_takeaways.length) rec.key_takeaways = toStringArray(getC("key_takeaways"));
+    if (!rec.coach_feedback || !rec.coach_feedback.length) rec.coach_feedback = toStringArray(getC("coach_feedback"));
+    rec.next_focus = String(getC("next_focus") || rec.next_focus || "");
+
+    const sp = Object.assign({}, rec.sparring_details || {});
+    sp.opponent_name = String(getC("opponent_name") || sp.opponent_name || "");
+    sp.score = String(getC("score") || sp.score || "");
+    if (!sp.what_worked || !sp.what_worked.length) sp.what_worked = toStringArray(getC("what_worked"));
+    if (!sp.why_lost || typeof sp.why_lost !== "object") {
+      sp.why_lost = {
+        category: String(getC("why_lost_category") || ""),
+        detail: String(getC("why_lost_detail") || "")
+      };
+    }
+    sp.next_bout_strategy = String(getC("next_bout_strategy") || sp.next_bout_strategy || "");
+    rec.sparring_details = sp;
+
+    rec.ai_reflection_prompt = String(getC("ai_reflection_prompt") || rec.ai_reflection_prompt || "");
+    rec.raw_transcript = String(getC("raw_transcript") || rec.raw_transcript || rec.transcript || "");
+    rec._driveUrl = String(getC("json_drive_url") || rec._driveUrl || rec.json_drive_url || "");
+  }
+
+  // U~Y 欄共用欄位同步
+  const getShared = (name) => (map[name] ? row[map[name] - 1] : "");
+  const uRefl = getShared("student_reflections");
+  if (uRefl !== "" && uRefl != null) rec.student_reflections = toStringArray(uRefl);
+  const vYt = getShared("youtube_url");
+  if (vYt !== "" && vYt != null) rec.youtube_url = String(vYt);
+  const wCoach = getShared("coach_comments");
+  if (wCoach !== "" && wCoach != null) {
+    const parsedC = tryParseJson(String(wCoach));
+    rec.coach_comments = Array.isArray(parsedC) ? parsedC : [{ author: "教練", date: rec.date, text: String(wCoach) }];
+  }
+  const xStar = getShared("is_starred");
+  if (xStar !== "" && xStar != null) {
+    rec.is_starred = xStar === true || String(xStar).toLowerCase() === "true";
+  }
+  const yRow = getShared("right_of_way_cases");
+  if (yRow !== "" && yRow != null) {
+    const parsedR = tryParseJson(String(yRow));
+    if (Array.isArray(parsedR)) rec.right_of_way_cases = parsedR;
+  }
+
+  return normalizeRecord(rec);
+}
+
+function normalizeRecord(rec) {
+  if (!rec || typeof rec !== "object") return rec;
+  rec.student = capitalizeStudent(rec.student || "Hailey");
+  rec.session_type = ["group", "private", "sparring"].indexOf(rec.session_type) !== -1 ? rec.session_type : "group";
+  rec.summary = String(rec.summary || "");
+  rec.why_to_learn = String(rec.why_to_learn || "");
+  rec.next_focus = String(rec.next_focus || "");
+  rec.ai_reflection_prompt = String(rec.ai_reflection_prompt || "");
+  rec.raw_transcript = String(rec.raw_transcript || rec.transcript || "");
+  rec.youtube_url = String(rec.youtube_url || "");
+  rec.is_starred = Boolean(rec.is_starred);
+  rec._driveUrl = String(rec._driveUrl || rec.json_drive_url || "");
+
+  rec.key_takeaways = toStringArray(rec.key_takeaways);
+  rec.student_reflections = toStringArray(rec.student_reflections);
+  rec.coach_feedback = toStringArray(rec.coach_feedback);
+
+  // coach_comments 必須是 [{ author, date, text }] 陣列
+  if (Array.isArray(rec.coach_comments)) {
+    rec.coach_comments = rec.coach_comments.map(c => {
+      if (typeof c === "string") return { author: "教練", date: rec.date || "", text: c };
+      return { author: String(c.author || "教練"), date: String(c.date || ""), text: String(c.text || "") };
+    }).filter(c => c.text);
+  } else if (typeof rec.coach_comments === "string" && rec.coach_comments.trim()) {
+    rec.coach_comments = [{ author: "教練", date: rec.date || "", text: rec.coach_comments.trim() }];
+  } else {
+    rec.coach_comments = [];
+  }
+
+  // right_of_way_cases 必須是 [{ scenario, rule_applied, student_takeaway }] 陣列
+  if (Array.isArray(rec.right_of_way_cases)) {
+    rec.right_of_way_cases = rec.right_of_way_cases.map(c => {
+      if (typeof c === "string") return { scenario: "進攻權判決", rule_applied: c, student_takeaway: "" };
+      return {
+        scenario: String(c.scenario || "進攻權"),
+        rule_applied: String(c.rule_applied || ""),
+        student_takeaway: String(c.student_takeaway || "")
+      };
+    }).filter(c => c.scenario || c.rule_applied);
+  } else {
+    rec.right_of_way_cases = [];
+  }
+
+  // skills_detected 格式對齊 7 大主幹與知識點
+  if (Array.isArray(rec.skills_detected)) {
+    rec.skills_detected = rec.skills_detected.map(s => {
+      const cat = normalizeCategory(s.category);
+      const pts = Array.isArray(s.knowledge_points)
+        ? s.knowledge_points.map(p => ({
+            point_type: String(p.point_type || "動作要領"),
+            detail: String(p.detail || "").trim()
+          })).filter(p => p.detail)
+        : [];
+      return {
+        category: cat,
+        combat_context: inferContext(cat, s.combat_context),
+        skill_name: String(s.skill_name || "").trim(),
+        is_new_skill: Boolean(s.is_new_skill),
+        knowledge_points: pts
+      };
+    }).filter(s => s.skill_name);
+  } else {
+    rec.skills_detected = [];
+  }
+
+  // sparring_details 對齊 index (9).html: what_worked 为 Array, why_lost 為 { category, detail }
+  const sp = rec.sparring_details || {};
+  const wl = sp.why_lost;
+  const whyLostObj = (wl && typeof wl === "object")
+    ? { category: String(wl.category || ""), detail: String(wl.detail || "") }
+    : { category: String(sp.why_lost_category || ""), detail: String(sp.why_lost_detail || wl || "") };
+
+  rec.sparring_details = {
+    opponent_name: sp.opponent_name ? String(sp.opponent_name) : "",
+    score: sp.score ? String(sp.score) : (sp.score_summary ? String(sp.score_summary) : ""),
+    what_worked: Array.isArray(sp.what_worked) ? sp.what_worked : toStringArray(sp.what_worked),
+    why_lost: whyLostObj,
+    next_bout_strategy: String(sp.next_bout_strategy || sp.next_strategy || "")
+  };
+
+  return rec;
+}
+
+function listAllRecords() {
+  const sheet = getMainSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const { map, totalCols } = getHeaderMap(sheet);
+  const values = sheet.getRange(2, 1, lastRow - 1, totalCols).getValues();
+  const out = [];
+
+  values.forEach(row => {
+    const rec = parseRowToRecord(row, map);
+    if (rec && rec.id) out.push(rec);
+  });
+
+  out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  return out;
+}
+
+function saveRecordRow(rec) {
+  const sheet = getMainSheet();
+  const { map, totalCols } = getHeaderMap(sheet);
+  const clean = normalizeRecord(rec);
+
+  const driveUrl = backupJsonToDrive(clean);
+  if (driveUrl) {
+    clean._driveUrl = driveUrl;
+    clean.json_drive_url = driveUrl;
+  }
+
+  const row = new Array(totalCols).fill("");
+  const setCol = (name, val) => { if (map[name]) row[map[name] - 1] = val; };
+  const sp = clean.sparring_details;
+
+  setCol("id", clean.id);
+  setCol("date", clean.date);
+  setCol("session_type", clean.session_type);
+  setCol("summary", clean.summary);
+  setCol("why_to_learn", clean.why_to_learn);
+  setCol("skills_detected", JSON.stringify(clean.skills_detected));
+  setCol("key_takeaways", clean.key_takeaways.join("\n"));
+  setCol("coach_feedback", clean.coach_feedback.join("\n"));
+  setCol("next_focus", clean.next_focus);
+  setCol("opponent_name", sp.opponent_name || "");
+  setCol("score", sp.score || "");
+  setCol("what_worked", (sp.what_worked || []).join("\n"));
+  setCol("why_lost_category", sp.why_lost.category || "");
+  setCol("why_lost_detail", sp.why_lost.detail || "");
+  setCol("next_bout_strategy", sp.next_bout_strategy || "");
+  setCol("ai_reflection_prompt", clean.ai_reflection_prompt);
+  setCol("raw_transcript", clean.raw_transcript);
+  setCol("json_drive_url", clean._driveUrl || "");
+  setCol("raw_json", JSON.stringify(clean));
+  setCol("student_reflections", clean.student_reflections.join("\n"));
+  setCol("youtube_url", clean.youtube_url);
+  setCol("coach_comments", JSON.stringify(clean.coach_comments));
+  setCol("is_starred", clean.is_starred ? "TRUE" : "FALSE");
+  setCol("right_of_way_cases", JSON.stringify(clean.right_of_way_cases));
+  setCol("student", clean.student);
+  setCol("skills_text", clean.skills_detected.map(s => s.skill_name).join(", "));
+  setCol("created_at", new Date().toISOString());
+
+  sheet.appendRow(row);
+  return clean;
+}
+
+function updateRecordRowById(id, mutatorFn) {
+  const sheet = getMainSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const { map, totalCols } = getHeaderMap(sheet);
+  const idCol = map.id || 1;
+
+  const ids = sheet.getRange(2, idCol, lastRow - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).trim() === String(id).trim()) {
+      const rowNum = i + 2;
+      const rowVals = sheet.getRange(rowNum, 1, 1, totalCols).getValues()[0];
+      const isShifted = detectRowShift(rowVals);
+      const oldRec = parseRowToRecord(rowVals, map);
+      const updated = normalizeRecord(mutatorFn(oldRec));
+      const sp = updated.sparring_details;
+
+      if (isShifted) {
+        rowVals[2] = updated.student;
+        rowVals[3] = updated.session_type;
+        rowVals[10] = sp.opponent_name || "";
+        if (rowVals.length >= 20) rowVals[19] = JSON.stringify(updated);
+      } else {
+        const setCol = (name, val) => { if (map[name]) rowVals[map[name] - 1] = val; };
+        setCol("date", updated.date);
+        setCol("session_type", updated.session_type);
+        setCol("summary", updated.summary);
+        setCol("why_to_learn", updated.why_to_learn);
+        setCol("skills_detected", JSON.stringify(updated.skills_detected));
+        setCol("key_takeaways", updated.key_takeaways.join("\n"));
+        setCol("coach_feedback", updated.coach_feedback.join("\n"));
+        setCol("next_focus", updated.next_focus);
+        setCol("opponent_name", sp.opponent_name || "");
+        setCol("score", sp.score || "");
+        setCol("what_worked", (sp.what_worked || []).join("\n"));
+        setCol("why_lost_category", sp.why_lost.category || "");
+        setCol("why_lost_detail", sp.why_lost.detail || "");
+        setCol("next_bout_strategy", sp.next_bout_strategy || "");
+        setCol("ai_reflection_prompt", updated.ai_reflection_prompt);
+        setCol("raw_transcript", updated.raw_transcript);
+        setCol("raw_json", JSON.stringify(updated));
+        setCol("skills_text", updated.skills_detected.map(s => s.skill_name).join(", "));
+      }
+
+      const setShared = (name, val) => { if (map[name]) rowVals[map[name] - 1] = val; };
+      setShared("student_reflections", updated.student_reflections.join("\n"));
+      setShared("youtube_url", updated.youtube_url);
+      setShared("coach_comments", JSON.stringify(updated.coach_comments));
+      setShared("is_starred", updated.is_starred ? "TRUE" : "FALSE");
+      setShared("right_of_way_cases", JSON.stringify(updated.right_of_way_cases));
+      setShared("student", updated.student);
+
+      sheet.getRange(rowNum, 1, 1, totalCols).setValues([rowVals]);
+      backupJsonToDrive(updated);
+      return updated;
+    }
+  }
+  return null;
+}
+
+function backupJsonToDrive(rec) {
+  try {
+    const folderId = PropertiesService.getScriptProperties().getProperty("DRIVE_FOLDER_ID");
+    if (!folderId) return "";
+    const folder = DriveApp.getFolderById(folderId);
+    const filename = rec.student + "_" + rec.id + ".json";
+    const files = folder.getFilesByName(filename);
+    const content = JSON.stringify(rec, null, 2);
+    if (files.hasNext()) {
+      const f = files.next();
+      f.setContent(content);
+      return f.getUrl();
+    }
+    const f = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
+    return f.getUrl();
+  } catch (e) {
+    return "";
+  }
+}
+
+// ==========================================
+// 3. StudentHubs (置頂焦點 / 腦圖覆寫 / 賽前作戰計劃)
+// ==========================================
+
+function loadStudentHubs() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(HUB_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return {};
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+  const hubs = {};
+  rows.forEach(r => {
+    const stu = String(r[0] || "").trim();
+    const data = tryParseJson(String(r[1] || ""));
+    if (stu && data) hubs[stu] = data;
+  });
+  return hubs;
+}
+
+function saveStudentHub(student, hubObj) {
+  const stu = capitalizeStudent(student || "Hailey");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(HUB_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(HUB_SHEET_NAME);
+    sheet.appendRow(["student", "hub_json", "updated_at"]);
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const colA = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < colA.length; i++) {
+      if (String(colA[i][0]).trim() === stu) {
+        sheet.getRange(i + 2, 2, 1, 2).setValues([[JSON.stringify(hubObj), new Date().toISOString()]]);
+        return hubObj;
+      }
+    }
+  }
+  sheet.appendRow([stu, JSON.stringify(hubObj), new Date().toISOString()]);
+  return hubObj;
+}
+
+function handleSavePinnedFocus(data) {
+  const stu = capitalizeStudent(data.student || "Hailey");
+  const hubs = loadStudentHubs();
+  const curr = hubs[stu] || {};
+  curr.pinned_focus = Array.isArray(data.pinned_focus) ? data.pinned_focus : [];
+  saveStudentHub(stu, curr);
+  return jsonOut({ ok: true, studentHubs: loadStudentHubs() });
+}
+
+function handleSaveMindMapOverrides(data) {
+  const stu = capitalizeStudent(data.student || "Hailey");
+  const hubs = loadStudentHubs();
+  const curr = hubs[stu] || {};
+
+  if (data.mergeSkill && Array.isArray(data.mergeSkill.fromNames) && data.mergeSkill.toName) {
+    const fromSet = {};
+    data.mergeSkill.fromNames.forEach(n => { fromSet[String(n).trim()] = true; });
+    const toName = String(data.mergeSkill.toName).trim();
+
+    listAllRecords().filter(r => r.student === stu).forEach(r => {
+      let changed = false;
+      const newSkills = (r.skills_detected || []).map(sk => {
+        if (fromSet[sk.skill_name]) {
+          changed = true;
+          return Object.assign({}, sk, { skill_name: toName });
+        }
+        return sk;
+      });
+      if (changed) {
+        updateRecordRowById(r.id, oldRec => {
+          oldRec.skills_detected = newSkills;
+          return oldRec;
+        });
+      }
+    });
+    return jsonOut({ ok: true, records: listAllRecords(), studentHubs: loadStudentHubs() });
+  }
+
+  curr.mindmap_overrides = data.overrides || {};
+  saveStudentHub(stu, curr);
+  return jsonOut({ ok: true, studentHubs: loadStudentHubs() });
+}
+
+// ==========================================
+// 4. 對手拼合與別名
+// ==========================================
+
+function listAliases() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(ALIAS_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues()
+    .map(r => ({ student: String(r[0] || ""), alias: String(r[1] || ""), canonical: String(r[2] || "") }))
+    .filter(a => a.alias && a.canonical);
+}
+
+function getKnownOpponents(student) {
+  const set = {};
+  listAllRecords().filter(r => !student || r.student === student).forEach(r => {
+    const raw = (r.sparring_details && r.sparring_details.opponent_name) || "";
+    raw.split(/[、,，/&]+/).forEach(n => { const t = n.trim(); if (t) set[t] = true; });
+  });
+  return Object.keys(set);
+}
+
+function replaceOpponentTokens(rawStr, fromSet, toName) {
+  if (!rawStr) return "";
+  const parts = String(rawStr).split(/[、,，/&]+/).map(s => s.trim()).filter(Boolean);
+  const seen = {};
+  const result = [];
+  parts.forEach(p => {
+    const next = fromSet[p] ? toName : p;
+    if (next && !seen[next]) { seen[next] = true; result.push(next); }
+  });
+  return result.join("、");
+}
+
+function applyAliasesToOpponentString(student, rawStr) {
+  if (!rawStr) return "";
+  const aliases = listAliases().filter(a => !a.student || a.student === student);
+  if (!aliases.length) return rawStr;
+  const map = {};
+  aliases.forEach(a => { map[a.alias] = a.canonical; });
+  const parts = String(rawStr).split(/[、,，/&]+/).map(s => s.trim()).filter(Boolean);
+  const seen = {};
+  const out = [];
+  parts.forEach(p => {
+    const resolved = map[p] || p;
+    if (!seen[resolved]) { seen[resolved] = true; out.push(resolved); }
+  });
+  return out.join("、");
+}
+
+function handleMergeOpponents(data) {
+  const student = capitalizeStudent(data.student || "Hailey");
+  const fromNames = Array.isArray(data.fromNames) ? data.fromNames.map(s => String(s).trim()).filter(Boolean) : [];
+  const toName = String(data.toName || "").trim();
+  if (!fromNames.length || !toName) return jsonOut({ ok: false, error: "請選擇名稱及目標名稱" });
+
+  const fromSet = {};
+  fromNames.forEach(n => { if (n !== toName) fromSet[n] = true; });
+
+  let updatedCount = 0;
+  listAllRecords().filter(r => r.student === student).forEach(r => {
+    const currOpp = (r.sparring_details && r.sparring_details.opponent_name) || "";
+    if (!currOpp) return;
+    const merged = replaceOpponentTokens(currOpp, fromSet, toName);
+    if (merged !== currOpp) {
+      updateRecordRowById(r.id, oldRec => {
+        oldRec.sparring_details.opponent_name = merged;
+        return oldRec;
+      });
+      updatedCount++;
+    }
+  });
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let aliasSheet = ss.getSheetByName(ALIAS_SHEET_NAME);
+  if (!aliasSheet) {
+    aliasSheet = ss.insertSheet(ALIAS_SHEET_NAME);
+    aliasSheet.appendRow(["student", "alias", "canonical"]);
+  }
+  Object.keys(fromSet).forEach(oldName => aliasSheet.appendRow([student, oldName, toName]));
+
+  return jsonOut({ ok: true, updatedCount: updatedCount, records: listAllRecords(), studentHubs: loadStudentHubs() });
+}
+
+// ==========================================
+// 5. Gemini AI 語音 / 文字解析
+// ==========================================
+
+function extractDateFromFilename(fileName, fallbackIso) {
+  const s = String(fileName || "");
+  let m = s.match(/(20\d{2})[-_/.]?(\d{2})[-_/.]?(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/(\d{1,2})[-_/.](\d{1,2})[-_/.](20\d{2})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (fallbackIso) {
+    try {
+      return Utilities.formatDate(new Date(fallbackIso), "Asia/Hong_Kong", "yyyy-MM-dd");
+    } catch (e) {}
+  }
+  return Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd");
+}
+
+function normalizeMimeType(mime, fileName) {
+  const m = String(mime || "").toLowerCase();
+  const fn = String(fileName || "").toLowerCase();
+  if (m.indexOf("wav") !== -1 || fn.endsWith(".wav")) return "audio/wav";
+  if (m.indexOf("mp3") !== -1 || m.indexOf("mpeg") !== -1 || fn.endsWith(".mp3")) return "audio/mpeg";
+  if (m.indexOf("aac") !== -1 || fn.endsWith(".aac")) return "audio/aac";
+  if (m.indexOf("webm") !== -1 || fn.endsWith(".webm")) return "audio/webm";
+  return "audio/mp4";
+}
+
+function buildFencingPrompt(student, knownOpponents) {
+  const oppHint = knownOpponents.length
+    ? `已知過往常見對手名單（若語音提及類似發音或花名，請優先統一拼寫）：${knownOpponents.join("、")}`
+    : "";
+
+  return `你是一位專業、細心且擅長引導小朋友思考的香港花劍（Foil）助教。
+學生名稱：${student}。
+${oppHint}
+
+請聆聽／閱讀廣東話課後筆記（夾雜英文劍擊術語），並輸出嚴格 JSON（不要 markdown 符號）。
+【語言要求】：香港地道書面語夾雜自然英文劍擊術語（Disengage, Parry, Riposte, Flèche, March, Beat, Second Intention 等），少用法文。
+
+【1. 課堂類型 (session_type)】： "group" | "private" | "sparring"
+
+【2. 固定 7 大花劍主幹（移除所有器材相關內容）】：
+1. "步法與距離"
+2. "劍身控制與奪劍"
+3. "進攻系統"
+4. "防守與還擊"
+5. "進階戰術與時機"
+6. "進攻權與裁判判罰"
+7. "心理素質與身體管理"
+
+【3. 強化『進攻權 (Right of Way)』解析規則】：
+只要提及雙燈判決、被判對方得分、停頓斷權、縮手被搶攻、格擋奪權、同時進攻等，必須提取到「進攻權與裁判判罰」主幹下，並同時寫入 right_of_way_cases（列明 scenario、rule_applied 解釋點解裁判會咁判、student_takeaway 下次點應對）。
+
+【4. 每個偵測到的招式需拆解 knowledge_points】：
+point_type 必須是："動作要領" | "使用時機" | "失誤地雷"；
+combat_context 必須是："主動進攻" | "應對快衝與防守" | "關鍵分與節奏心態"。
+
+【5. 輸出 JSON Schema】：
+{
+  "session_type": "group",
+  "summary": "1至2句課堂總結",
+  "why_to_learn": "用小朋友聽得明的一句話解釋為何要學或何時用最有效",
+  "raw_transcript": "完整逐字整理",
+  "key_takeaways": ["重點1", "重點2"],
+  "skills_detected": [
+    {
+      "category": "7大主幹之一",
+      "combat_context": "主動進攻 | 應對快衝與防守 | 關鍵分與節奏心態",
+      "skill_name": "具體招式名稱",
+      "is_new_skill": false,
+      "knowledge_points": [
+        { "point_type": "動作要領", "detail": "精簡一句重點" }
+      ]
+    }
+  ],
+  "right_of_way_cases": [
+    { "scenario": "情境名稱", "rule_applied": "點解裁判會咁判", "student_takeaway": "下次應對" }
+  ],
+  "student_reflections": ["反思1"],
+  "coach_feedback": ["教練建議1"],
+  "ai_reflection_prompt": "一句客觀有啟發性的反思問題或下次小實驗",
+  "next_focus": "下次練習最核心的一句提醒",
+  "sparring_details": {
+    "opponent_name": "對手姓名（多個用「、」分隔，無則留空）",
+    "score": "比數或勝負",
+    "what_worked": ["有效招式1"],
+    "why_lost": { "category": "技術問題 | 距離時機 | 戰術判斷 | 進攻權判決", "detail": "具體原因" },
+    "next_bout_strategy": "下次對戰破局建議"
+  }
+}`;
+}
+
+function callGemini(parts, temperature) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) throw new Error("尚未於 Script Properties 設定 GEMINI_API_KEY");
+
+  const payload = {
+    contents: [{ role: "user", parts: parts }],
+    generationConfig: {
+      temperature: temperature != null ? temperature : 0.25,
+      responseMimeType: "application/json"
+    }
+  };
+
+  let lastError = "";
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const model = GEMINI_MODELS[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    const text = res.getContentText();
+
+    if (code >= 200 && code < 300) {
+      const parsed = JSON.parse(text);
+      const outText = parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content &&
+        parsed.candidates[0].content.parts && parsed.candidates[0].content.parts[0] && parsed.candidates[0].content.parts[0].text;
+      if (!outText) throw new Error("Gemini 回傳內容為空");
+      const cleaned = outText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      return JSON.parse(cleaned);
+    }
+
+    lastError = `Gemini API (${model}) 錯誤 (${code}): ${text}`;
+    if (code === 503 || code === 429 || code === 404) {
+      Utilities.sleep(400);
+      continue;
+    }
+    throw new Error(lastError);
+  }
+  throw new Error(lastError);
+}
+
+function handleAnalyze(data) {
+  const student = capitalizeStudent(data.student || "Hailey");
+  const fileName = String(data.fileName || "voice.m4a").trim();
+  const sessionDate = String(data.date || data.sessionDate || "").trim() || extractDateFromFilename(fileName, data.fileDate);
+  const youtubeUrl = String(data.youtubeUrl || data.youtube_url || "").trim();
+  const preferredType = String(data.sessionType || data.session_type || "").trim();
+
+  const knownOpponents = getKnownOpponents(student);
+  const parts = [{ text: buildFencingPrompt(student, knownOpponents) }];
+
+  if (data.audioBase64) {
+    const cleanB64 = String(data.audioBase64).replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+    const mimeType = normalizeMimeType(data.mimeType, fileName);
+    parts.push({ inlineData: { mimeType: mimeType, data: cleanB64 } });
+    parts.push({ text: `請聆聽此錄音（檔名：${fileName}）並輸出 JSON。` });
+  } else if (data.manualText) {
+    parts.push({ text: `以下是課堂筆記文字：\n${data.manualText}\n請分析並輸出 JSON。` });
+  } else {
+    return jsonOut({ ok: false, error: "未收到錄音檔或文字" });
+  }
+
+  const ai = callGemini(parts, 0.25);
+  if (preferredType && ["group", "private", "sparring"].indexOf(preferredType) !== -1) {
+    ai.session_type = preferredType;
+  }
+  if (ai.sparring_details && ai.sparring_details.opponent_name) {
+    ai.sparring_details.opponent_name = applyAliasesToOpponentString(student, ai.sparring_details.opponent_name);
+  }
+
+  const recordId = "rec_" + sessionDate.replace(/-/g, "") + "_" + Utilities.formatDate(new Date(), "Asia/Hong_Kong", "HHmmss");
+  const saved = saveRecordRow({
+    id: recordId,
+    date: sessionDate,
+    student: student,
+    session_type: ai.session_type || "group",
+    summary: ai.summary || "",
+    why_to_learn: ai.why_to_learn || "",
+    raw_transcript: ai.raw_transcript || data.manualText || "",
+    key_takeaways: ai.key_takeaways || [],
+    skills_detected: ai.skills_detected || [],
+    right_of_way_cases: ai.right_of_way_cases || [],
+    student_reflections: ai.student_reflections || [],
+    coach_feedback: ai.coach_feedback || [],
+    ai_reflection_prompt: ai.ai_reflection_prompt || "",
+    next_focus: ai.next_focus || "",
+    sparring_details: ai.sparring_details || {},
+    youtube_url: youtubeUrl,
+    is_starred: false,
+    coach_comments: []
+  });
+
+  const ghUrl = (PropertiesService.getScriptProperties().getProperty("GITHUB_PAGES_URL") || "").replace(/\/+$/, "");
+  const fullUrl = ghUrl ? `${ghUrl}/?id=${encodeURIComponent(saved.id)}&student=${encodeURIComponent(student)}` : "";
+  const all = listAllRecords();
+
+  return jsonOut({
+    ok: true,
+    id: saved.id,
+    record: saved,
+    records: all,
+    students: ["Hailey", "Hayden"],
+    studentHubs: loadStudentHubs(),
+    fullUrl: fullUrl
+  });
+}
+
+// ==========================================
+// 6. 其他動作：手動建立 / 修改 / 刪除 / 星標 / 評語 / 賽前 / 補全 / 分享連結
+// ==========================================
+
+function handleCreateManual(data) {
+  const r = data.record || {};
+  const student = capitalizeStudent(r.student || "Hailey");
+  const date = String(r.date || Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd")).slice(0, 10);
+  const recordId = "rec_" + date.replace(/-/g, "") + "_" + Utilities.formatDate(new Date(), "Asia/Hong_Kong", "HHmmss");
+
+  const sp = Object.assign({}, r.sparring_details || {});
+  if (sp.opponent_name) sp.opponent_name = applyAliasesToOpponentString(student, sp.opponent_name);
+
+  const saved = saveRecordRow(Object.assign({}, r, {
+    id: recordId,
+    date: date,
+    student: student,
+    sparring_details: sp
+  }));
+
+  return jsonOut({
+    ok: true,
+    record: saved,
+    records: listAllRecords(),
+    students: ["Hailey", "Hayden"],
+    studentHubs: loadStudentHubs()
+  });
+}
+
+function handleUpdateRecord(data) {
+  const id = data.id;
+  const updates = data.updates || data.record || {};
+  if (!id) return jsonOut({ ok: false, error: "缺少紀錄 ID" });
+
+  const updated = updateRecordRowById(id, oldRec => Object.assign({}, oldRec, updates));
+  if (!updated) return jsonOut({ ok: false, error: "找不到該筆紀錄" });
+
+  return jsonOut({
+    ok: true,
+    record: updated,
+    records: listAllRecords(),
+    students: ["Hailey", "Hayden"],
+    studentHubs: loadStudentHubs()
+  });
+}
+
+function handleToggleStar(data) {
+  const id = data.id;
+  if (!id) return jsonOut({ ok: false, error: "缺少紀錄 ID" });
+  const updated = updateRecordRowById(id, oldRec => {
+    oldRec.is_starred = data.starred !== undefined ? Boolean(data.starred) : !Boolean(oldRec.is_starred);
+    return oldRec;
+  });
+  if (!updated) return jsonOut({ ok: false, error: "找不到該筆紀錄" });
+  return jsonOut({ ok: true, records: listAllRecords(), studentHubs: loadStudentHubs() });
+}
+
+function handleCoachComment(data) {
+  let allowed = false;
+  if (data.sig && data.ids) {
+    allowed = verifyCoachSignature(capitalizeStudent(data.student || "Hailey"), String(data.ids), String(data.sig));
+  } else {
+    allowed = isValidSecret(data.secret);
+  }
+  if (!allowed) return jsonOut({ ok: false, error: "Unauthorized" });
+
+  const id = data.id;
+  const txt = String(data.comment || "").trim();
+  const author = String(data.author || "教練").trim();
+  if (!id || !txt) return jsonOut({ ok: false, error: "請填寫評語" });
+
+  const updated = updateRecordRowById(id, oldRec => {
+    const arr = Array.isArray(oldRec.coach_comments) ? [...oldRec.coach_comments] : [];
+    arr.push({
+      author: author,
+      date: Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd"),
+      text: txt
+    });
+    oldRec.coach_comments = arr;
+    return oldRec;
+  });
+  if (!updated) return jsonOut({ ok: false, error: "找不到該筆紀錄" });
+
+  const all = listAllRecords();
+  if (data.sig && data.ids) {
+    const idSet = {};
+    String(data.ids).split(",").map(s => s.trim()).forEach(x => { idSet[x] = true; });
+    return jsonOut({ ok: true, records: all.filter(r => idSet[r.id]) });
+  }
+  return jsonOut({ ok: true, records: all });
+}
+
+function handleDeleteRecord(data) {
+  const expectedPass = PropertiesService.getScriptProperties().getProperty("DELETE_PASSCODE") || "1115";
+  const provided = String(data.secret || data.passcode || "").trim();
+  if (provided !== String(expectedPass) && !isValidSecret(provided)) {
+    return jsonOut({ ok: false, error: "刪除密碼不正確" });
+  }
+  const id = data.id;
+  const sheet = getMainSheet();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return jsonOut({ ok: false, error: "無資料" });
+  const { map } = getHeaderMap(sheet);
+  const ids = sheet.getRange(2, map.id || 1, lastRow - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).trim() === String(id).trim()) {
+      sheet.deleteRow(i + 2);
+      return jsonOut({ ok: true, records: listAllRecords(), studentHubs: loadStudentHubs() });
+    }
+  }
+  return jsonOut({ ok: false, error: "找不到該筆紀錄" });
+}
+
+function handleCreateCoachLink(data) {
+  const student = capitalizeStudent(data.student || "Hailey");
+  const ids = Array.isArray(data.ids) ? data.ids.map(s => String(s).trim()).filter(Boolean) : [];
+  const idsStr = ids.join(",");
+  const sig = computeCoachSignature(student, idsStr);
+  return jsonOut({ ok: true, student: student, ids: idsStr, sig: sig });
+}
+
+function handleBackfillMindMap(data) {
+  const student = capitalizeStudent(data.student || "Hailey");
+  const limit = Number(data.limit || 6);
+  const recs = listAllRecords().filter(r => r.student === student);
+
+  const pending = recs.filter(r => {
+    const skills = r.skills_detected || [];
+    if (skills.length === 0) return true;
+    return skills.some(s =>
+      FOIL_7_BRANCHES.indexOf(s.category) === -1 ||
+      !Array.isArray(s.knowledge_points) ||
+      s.knowledge_points.length === 0
+    );
+  });
+
+  const batch = pending.slice(0, limit);
+  let processedCount = 0;
+
+  batch.forEach(r => {
+    const text = r.raw_transcript || r.key_takeaways.join("\n") || r.summary;
+    if (!text) return;
+    const ai = callGemini([
+      { text: buildFencingPrompt(r.student, []) },
+      { text: "請將以下歷史筆記補齊「7 大花劍主幹」知識點與進攻權分析：\n" + text }
+    ], 0.2);
+
+    updateRecordRowById(r.id, oldRec => {
+      if (ai.skills_detected && ai.skills_detected.length) oldRec.skills_detected = ai.skills_detected;
+      if ((!oldRec.right_of_way_cases || !oldRec.right_of_way_cases.length) && ai.right_of_way_cases) {
+        oldRec.right_of_way_cases = ai.right_of_way_cases;
+      }
+      return oldRec;
+    });
+    processedCount++;
+  });
+
+  return jsonOut({
+    ok: true,
+    processedCount: processedCount,
+    remainingCount: Math.max(0, pending.length - processedCount),
+    records: listAllRecords(),
+    studentHubs: loadStudentHubs()
+  });
+}
+
+function handleGenerateGamePlan(data) {
+  const student = capitalizeStudent(data.student || "Hailey");
+  const scope = data.scope || "recent8";
+  const targetOpponents = Array.isArray(data.targetOpponents) ? data.targetOpponents : [];
+
+  let recs = listAllRecords().filter(r => r.student === student);
+  let scopeLabel = "最近 8 堂";
+  if (scope === "starred") {
+    recs = recs.filter(r => r.is_starred);
+    scopeLabel = "🌟 星標精華筆記";
+  } else if (scope === "all") {
+    recs = recs.slice(0, 20);
+    scopeLabel = "近 20 堂全面整理";
+  } else {
+    recs = recs.slice(0, 8);
+  }
+
+  if (!recs.length) return jsonOut({ ok: false, error: "目前沒有足夠筆記可供生成作戰卡。" });
+
+  const digest = recs.map(r => ({
+    date: r.date,
+    type: r.session_type,
+    summary: r.summary,
+    key_takeaways: r.key_takeaways,
+    skills: r.skills_detected,
+    row_cases: r.right_of_way_cases,
+    sparring: r.sparring_details,
+    next_focus: r.next_focus
+  }));
+
+  const prompt = `你是一位香港花劍助教，正為 ${student} 濃縮筆記成「賽前 30 秒雞精卡」（使用香港書面語夾自然英文術語）。
+指定重點對手：${targetOpponents.join("、") || "自動抽取常對戰對手"}。
+只輸出嚴格 JSON（不要 markdown）：
+{
+  "top_weapons": [{ "title": "王牌名稱", "how_to_use": "使用時機與做法" }],
+  "top_traps": [{ "trap": "最易失分地雷", "fix": "即時修正口訣" }],
+  "row_reminder": "一句核心花劍進攻權提點",
+  "mental_cues": ["口訣1", "口訣2", "口訣3"],
+  "opponent_cheatsheet": [{ "opponent": "對手名", "strategy": "一句破局策略" }],
+  "warmup_drills": ["專屬身體熱身動作1", "專屬身體熱身動作2"]
+}`;
+
+  const plan = callGemini([
+    { text: prompt },
+    { text: JSON.stringify(digest) }
+  ], 0.25);
+
+  plan.generated_at = Utilities.formatDate(new Date(), "Asia/Hong_Kong", "yyyy-MM-dd HH:mm");
+  plan.scope_label = scopeLabel;
+
+  const hubs = loadStudentHubs();
+  const curr = hubs[student] || {};
+  curr.game_plan = plan;
+  saveStudentHub(student, curr);
+
+  return jsonOut({ ok: true, studentHubs: loadStudentHubs() });
+}
